@@ -441,13 +441,13 @@ function parsePaste(text) {
   const rows = [];
   for (const line of text.replace(/^[\s・]*[①-⑳㉑-㊿]\s*/gm, "").normalize("NFKC").split(/\r?\n/)) {
     if (/^\s*(?:```|[-*_=|:\s]*$)/.test(line)) continue; // 空行・区切り線・表の罫線
-    const heading = /^\s*#/.test(line), doubt = /\?[\s|*]*$/.test(line); // 「?」はAIに付けてもらう「自信なし」の印
+    const heading = /^\s*#/.test(line);
     const l = line.replace(/\s*\?[\s|*]*$/, "").replace(/\*\*|__|`/g, "").replace(/^[\s>|]+/, "").replace(/^(?:\d{1,3}\s*[.):、]\s*|\(\d{1,3}\)\s*|[-*+•・●○◎■□▼▽◆◇→↓]\s*)+/u, "").replace(/(?:\s+\d{1,2}:\d{2})+\s*$/, m => m.trim().replace(/\s+/g, "\t").replace(/^/, "\t"));
     const cells = l.split(/\t|\||,|、|\s*→\s*|\s+[-–—:]\s+|\s*\/\s*|:\s+|\s{2,}/).map(c => c.trim()).filter(c => c && !/^[-–—]+$/.test(c));
     const times = cells.filter(c => TIME.test(c)).length;
     let names = cells.filter(c => !TIME.test(c) && !/^\d+$/.test(c));
     if (!names.length) { if (times && rows.length) rows.at(-1).times += times; continue; }
-    const row = { raw: line, ja: "", yomi: "", en: "", times, doubt };
+    const row = { raw: line, ja: "", yomi: "", en: "", times };
     row.ja = names.find(c => JA.test(c)) || names[0];
     names = names.filter(c => c !== row.ja);
     // 「中央駅（ちゅうおうえき）」「中央駅 (Chuo Station)」「中央駅 Chuo Station」
@@ -475,8 +475,7 @@ const ASK = () => `次のバス路線の停留所を、始発から終点まで�
 ・停留所ごとに改行し、「停留所名,よみがな（ひらがな）,英語表記」の形で書く
 ・停留所名は略さず、正式な名前にする
 ・英語表記は、会社の公式の表記があればそれを使う
-・わからない停留所は推測で埋めず、行の最後に「?」を付ける
-・説明や見出しは書かない`;
+・番号・記号・説明・見出しは付けない`;
 async function copyAsk() {
   try { await navigator.clipboard.writeText(ASK()); toast("写しました。AIに貼り付けて、会社名と路線を書き足してください"); }
   catch { const t = document.getElementById("paste"); t.value = ASK(); t.select(); toast("自動で写せませんでした。欄に入れた文をコピーしてください"); }
@@ -488,12 +487,12 @@ function pasteList() {
   document.getElementById("lines").replaceChildren();
   for (const r of rows) addLine(r.ja, r.off, r);
   const n = rows.filter(r => !r.off).length;
-  toast(`${n}停留所を入れました。${n < rows.length ? "停留所でなさそうな行は消してあります" : "間違いがないか確かめてください"}${rows.some(r => r.doubt && !r.off) ? "。黄色はAIが自信のない停留所です" : ""}`);
+  toast(`${n}停留所を入れました。${n < rows.length ? "停留所でなさそうな行は消してあります" : "間違いがないか確かめてください"}`);
   document.getElementById("addform").scrollIntoView({ behavior: "smooth" });
 }
 function addLine(text, off, from = {}, after) {
   const d = document.createElement("div");
-  d.className = "line" + (off ? " off" : "") + (from.doubt ? " doubt" : "");
+  d.className = "line" + (off ? " off" : "");
   d.innerHTML = `<input aria-label="停留所名" maxlength="80" value="${esc(text)}"><button type="button" class="btn small" data-act="lineOff">${off ? "戻す" : "消す"}</button><button type="button" class="btn small" data-act="lineAdd" data-v="here" aria-label="この下に停留所を足す">＋</button>`;
   Object.assign(d.dataset, { ja: text, yomi: from.yomi || "", en: from.en || "" });
   after ? after.after(d) : document.getElementById("lines").append(d);
