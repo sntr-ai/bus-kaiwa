@@ -71,7 +71,7 @@ function parseBook(book) {
     const at = cols.map(a => s.rows[h].findIndex(c => a.includes(key(c))));
     return s.rows.flatMap((r, i) => i > h && r?.some(c => clean(c)) && !clean(r[at[0]]).startsWith("（記入例）") ? [{ row: i + 1, v: at.map(c => c < 0 ? "" : clean(r[c])) }] : []);
   };
-  const R = ["路線名", "路線"], EN = ["英語", "英語名"], ZH = ["中国語", "中国語名"];
+  const R = ["路線名", "路線"], EN = ["英語表記", "英語", "英語名"], ZH = ["中国語", "中国語名"];
 
   const info = Object.fromEntries((find("会社")?.rows || []).filter(Boolean).map(r => [key(r[0]), clean(r[1])]));
   const card = info["ICカード"];
@@ -79,30 +79,27 @@ function parseBook(book) {
   const ic = card ? card === "使える" : null, list = [];
 
   const routes = new Map();
-  for (const { row, v: [ja, no, en, zh] } of table("路線", [R, ["路線番号", "系統番号", "番号", "系統"], EN, ZH], true)) {
+  for (const { row, v: [ja, no] } of table("路線", [R, ["路線番号", "系統番号", "番号", "系統"]], true)) {
     if (!ja) { errors.push(`「路線」${row}行目：路線名がありません。`); continue; }
     if (routes.has(key(ja))) { errors.push(`「路線」${row}行目：「${ja}」が重複しています。`); continue; }
-    routes.set(key(ja), { id: `北陸鉄道/${ja}`, no, ja, en: en || ja, zh: zh || ja, noEn: !en, noZh: !zh, stops: [] });
+    routes.set(key(ja), { id: `${COMPANY.name}/${ja}`, no, ja, stops: [] });
   }
 
-  let last = "", noEn = 0, noZh = 0;
-  for (const { row, v: [r, ja, en, zh] } of table("停留所", [R, ["停留所名", "停留所", "バス停"], EN, ZH], true)) {
+  let last = "";
+  for (const { row, v: [r, ja, yomi, en, zh] } of table("停留所", [R, ["停留所名", "停留所", "バス停"], ["よみ", "読み", "よみがな", "ふりがな"], EN, ZH], true)) {
     last = r || last; // 路線名が空欄（結合セルなど）なら上の行と同じ路線
     if (!ja) { errors.push(`「停留所」${row}行目：停留所名がありません。`); continue; }
     const t = routes.get(key(last));
     if (!t) { errors.push(`「停留所」${row}行目：路線「${last}」が「路線」シートにありません。`); continue; }
-    if (!en) noEn++; if (!zh) noZh++;
-    t.stops.push({ ja, en: en || ja, zh: zh || ja });
+    t.stops.push({ ja: cleanStop(ja), yomi: toHira(yomi), en, zh });
   }
 
-  for (const { noEn: a, noZh: b, ...r } of routes.values()) {
-    if (a) noEn++; if (b) noZh++;
+  for (const r of routes.values()) {
+    r.stops = inRow(r.stops);
     if (r.stops.length < 2) errors.push(`「${r.ja}」の停留所が2つ以上ありません。`);
     list.push(r);
   }
   if (!routes.size && !errors.length) errors.push("「路線」シートに路線がありません。記入例の下の行に書いてください。");
-  if (noEn) warns.push(`英語名が空欄のものが${noEn}件あります。登録したあとに自動で作ります（通信が必要です）。`);
-  if (noZh) warns.push(`中国語名が空欄のものが${noZh}件あります。日本語のまま表示します。`);
   return { routes: list, ic, errors, warns };
 }
 

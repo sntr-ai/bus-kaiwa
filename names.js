@@ -1,20 +1,24 @@
 "use strict";
-// 日本語の停留所名から英語名を作る。駅・城などは英訳し、固有名詞は読みをローマ字にする。
-// 公式の英語名ではないので、必ず人が確かめて直せるようにしておく。
+// 停留所名とよみがなから英語表記を作る。施設名は英訳し、固有名詞はよみをローマ字にする。
+// よみが正しければ英語表記も決まるので、使う人にはよみだけを確かめてもらう。
 
-const EN_WORDS = {
-  駅前: "Station", 駅: "Station", 空港: "Airport", 港: "Port", バスターミナル: "Bus Terminal", ターミナル: "Terminal", バスセンター: "Bus Center", フェリー乗り場: "Ferry Terminal", 乗り場: "Boarding Area",
-  車庫: "Bus Depot", 営業所: "Bus Office", 東口: "East Exit", 西口: "West Exit", 南口: "South Exit", 北口: "North Exit", 中央口: "Central Exit", 入口: "Entrance", 入り口: "Entrance", 正門: "Main Gate", 登山口: "Trailhead",
-  県庁: "Prefectural Office", 市役所: "City Hall", 区役所: "Ward Office", 町役場: "Town Hall", 村役場: "Village Office", 役場: "Town Hall", 支所: "Branch Office", 合同庁舎: "Government Office", 裁判所: "Courthouse",
-  警察署: "Police Station", 消防署: "Fire Station", 郵便局: "Post Office", 銀行: "Bank", 公民館: "Community Center", 市民センター: "Community Center", 保健所: "Health Center", 会館: "Hall", 文化ホール: "Culture Hall", ホール: "Hall",
-  病院: "Hospital", 医療センター: "Medical Center", 医院: "Clinic", 大学病院: "University Hospital", 大学: "University", 高等学校: "High School", 高校: "High School", 中学校: "Junior High School", 小学校: "Elementary School", 幼稚園: "Kindergarten", 保育園: "Nursery School", 学校: "School", 学園: "School",
-  美術館: "Art Museum", 博物館: "Museum", 資料館: "Museum", 記念館: "Memorial Museum", 図書館: "Library", 水族館: "Aquarium", 動物園: "Zoo", 植物園: "Botanical Garden", 遊園地: "Amusement Park", 体育館: "Gymnasium", 競技場: "Stadium", 球場: "Baseball Stadium", 運動公園: "Sports Park", プール: "Pool",
-  兼六園: "Kenrokuen Garden", 城址公園: "Castle Ruins Park", 城跡: "Castle Ruins", 城址: "Castle Ruins", 城: "Castle", 公園: "Park", 緑地: "Green Park", 庭園: "Garden", 広場: "Square", 展望台: "Observation Deck", 灯台: "Lighthouse",
-  神社: "Shrine", 大社: "Grand Shrine", 神宮: "Shrine", 温泉: "Onsen", スキー場: "Ski Resort", キャンプ場: "Campground", 海水浴場: "Beach", 海岸: "Coast", 渓谷: "Gorge", 高原: "Highlands", 滝: "Falls", 岬: "Cape", 道の駅: "Roadside Station", 茶屋街: "Teahouse District", 武家屋敷: "Samurai Residences", 観光案内所: "Tourist Information Center",
-  市場: "Market", 商店街: "Shopping Street", ショッピングセンター: "Shopping Center", センター: "Center", ホテル: "Hotel", 旅館: "Ryokan", 工業団地: "Industrial Park", 団地: "Housing Complex", 住宅: "Housing", ニュータウン: "New Town", 工場: "Factory", 通り: "Street", 交差点: "Intersection", インター: "Interchange", トンネル: "Tunnel",
-  県立: "Prefectural", 市立: "City", 市民: "City", 町立: "Town", 国立: "National", 県営: "Prefectural", 市営: "City", 総合: "General", 中央: "Central", 世紀: "Century",
+// 語: [よみ（複数は | で区切る）, 英語]。よみが合うときだけ訳す（「宮城（みやぎ）」の城は訳さない）
+const WORDS = {
+  駅前: ["えきまえ", "Station"], 駅: ["えき", "Station"], 空港: ["くうこう", "Airport"], 港: ["こう", "Port"], バスターミナル: ["ばすたーみなる", "Bus Terminal"], ターミナル: ["たーみなる", "Terminal"], バスセンター: ["ばすせんたー", "Bus Center"], フェリー乗り場: ["ふぇりーのりば", "Ferry Terminal"],
+  車庫: ["しゃこ", "Bus Depot"], 営業所: ["えいぎょうしょ", "Bus Office"], 東口: ["ひがしぐち", "East Exit"], 西口: ["にしぐち", "West Exit"], 南口: ["みなみぐち", "South Exit"], 北口: ["きたぐち", "North Exit"], 中央口: ["ちゅうおうぐち", "Central Exit"], 入口: ["いりぐち", "Entrance"], 入り口: ["いりぐち", "Entrance"], 正門: ["せいもん", "Main Gate"], 登山口: ["とざんぐち", "Trailhead"],
+  県庁: ["けんちょう", "Prefectural Office"], 市役所: ["しやくしょ", "City Hall"], 区役所: ["くやくしょ", "Ward Office"], 町役場: ["まちやくば|ちょうやくば", "Town Hall"], 村役場: ["むらやくば|そんやくば", "Village Office"], 役場: ["やくば", "Town Hall"], 支所: ["ししょ", "Branch Office"], 合同庁舎: ["ごうどうちょうしゃ", "Government Office"], 裁判所: ["さいばんしょ", "Courthouse"],
+  警察署: ["けいさつしょ", "Police Station"], 消防署: ["しょうぼうしょ", "Fire Station"], 郵便局: ["ゆうびんきょく", "Post Office"], 銀行: ["ぎんこう", "Bank"], 公民館: ["こうみんかん", "Community Center"], 市民センター: ["しみんせんたー", "Community Center"], 保健所: ["ほけんじょ|ほけんしょ", "Health Center"], 文化会館: ["ぶんかかいかん", "Culture Hall"], 会館: ["かいかん", "Hall"], ホール: ["ほーる", "Hall"],
+  市立病院: ["しりつびょういん", "City Hospital"], 市民病院: ["しみんびょういん", "City Hospital"], 県立病院: ["けんりつびょういん", "Prefectural Hospital"], 中央病院: ["ちゅうおうびょういん", "Central Hospital"], 総合病院: ["そうごうびょういん", "General Hospital"], 赤十字病院: ["せきじゅうじびょういん", "Red Cross Hospital"], 大学病院: ["だいがくびょういん", "University Hospital"], 大学附属病院: ["だいがくふぞくびょういん", "University Hospital"], 病院: ["びょういん", "Hospital"], 医療センター: ["いりょうせんたー", "Medical Center"], 医院: ["いいん", "Clinic"], 診療所: ["しんりょうじょ|しんりょうしょ", "Clinic"],
+  工業大学: ["こうぎょうだいがく", "Institute of Technology"], 大学: ["だいがく", "University"], 市立工業高校: ["しりつこうぎょうこうこう", "City Technical High School"], 工業高校: ["こうぎょうこうこう", "Technical High School"], 高等学校: ["こうとうがっこう", "High School"], 高校: ["こうこう", "High School"], 中学校: ["ちゅうがっこう", "Junior High School"], 小学校: ["しょうがっこう", "Elementary School"], 幼稚園: ["ようちえん", "Kindergarten"], 保育園: ["ほいくえん", "Nursery School"], 学校: ["がっこう", "School"], 学園: ["がくえん", "School"],
+  県立美術館: ["けんりつびじゅつかん", "Prefectural Museum of Art"], 美術館: ["びじゅつかん", "Art Museum"], 博物館: ["はくぶつかん", "Museum"], 資料館: ["しりょうかん", "Museum"], 記念館: ["きねんかん", "Memorial Museum"], 県立図書館: ["けんりつとしょかん", "Prefectural Library"], 市立図書館: ["しりつとしょかん", "City Library"], 図書館: ["としょかん", "Library"], 水族館: ["すいぞくかん", "Aquarium"], 動物園: ["どうぶつえん", "Zoo"], 植物園: ["しょくぶつえん", "Botanical Garden"], 遊園地: ["ゆうえんち", "Amusement Park"], 体育館: ["たいいくかん", "Gymnasium"], 競技場: ["きょうぎじょう", "Stadium"], 球場: ["きゅうじょう", "Baseball Stadium"], 運動公園: ["うんどうこうえん", "Sports Park"], プール: ["ぷーる", "Pool"],
+  城址公園: ["じょうしこうえん", "Castle Ruins Park"], 城跡: ["じょうあと|じょうせき|しろあと", "Castle Ruins"], 城址: ["じょうし", "Castle Ruins"], 城: ["じょう|しろ", "Castle"], 公園: ["こうえん", "Park"], 緑地: ["りょくち", "Green Park"], 庭園: ["ていえん", "Garden"], 広場: ["ひろば", "Square"], 展望台: ["てんぼうだい", "Observation Deck"], 灯台: ["とうだい", "Lighthouse"],
+  神社: ["じんじゃ", "Shrine"], 大社: ["たいしゃ", "Grand Shrine"], 神宮: ["じんぐう", "Shrine"], 温泉: ["おんせん", "Onsen"], スキー場: ["すきーじょう", "Ski Resort"], キャンプ場: ["きゃんぷじょう", "Campground"], 海水浴場: ["かいすいよくじょう", "Beach"], 海岸: ["かいがん", "Coast"], 渓谷: ["けいこく", "Gorge"], 高原: ["こうげん", "Highlands"], 滝: ["たき|だき", "Falls"], 岬: ["みさき", "Cape"], 道の駅: ["みちのえき", "Roadside Station"], 茶屋街: ["ちゃやがい", "Teahouse District"], 武家屋敷: ["ぶけやしき", "Samurai Residences"], 観光案内所: ["かんこうあんないじょ|かんこうあんないしょ", "Tourist Information Center"],
+  市場: ["いちば|しじょう", "Market"], 商店街: ["しょうてんがい", "Shopping Street"], ショッピングセンター: ["しょっぴんぐせんたー", "Shopping Center"], センター: ["せんたー", "Center"], ホテル: ["ほてる", "Hotel"], 工業団地: ["こうぎょうだんち", "Industrial Park"], ニュータウン: ["にゅーたうん", "New Town"], ハイタウン: ["はいたうん", "High Town"], 通り: ["とおり|どおり", "Street"], 交差点: ["こうさてん", "Intersection"], インター: ["いんたー", "Interchange"], トンネル: ["とんねる", "Tunnel"], 中央公園: ["ちゅうおうこうえん", "Central Park"], 世紀: ["せいき", "Century"],
+  // 地名の一部として読む語。公共交通の案内では訳さずに区切って書くことが多い
+  住宅: ["じゅうたく", "Jutaku"], 団地: ["だんち", "Danchi"],
 };
-const EN_ROUTE = { 線: "Line", 循環: "Loop", 市内: "City", 急行: "Express", 快速: "Rapid", 特急: "Limited Express", シャトル: "Shuttle" };
+// 名前の終わりに付く字。ハイフンでつなぐ（Dewa-machi、Tentokuin-mae など）
+const ENDS = { 町: "まち|ちょう", 前: "まえ", 口: "ぐち|くち", 東: "ひがし", 西: "にし", 南: "みなみ", 北: "きた" };
 
 // ---------- かな → ローマ字（ヘボン式。長音の記号は付けない） ----------
 const ROMA = (() => {
@@ -43,53 +47,73 @@ function romaji(kana, reading) {
   return out;
 }
 // 手入力のひらがな用。発音の情報がないので、長音（おう・うう・おお）を規則で縮める
-const kanaToRomaji = s => romaji(toKata(s).replace(/([オコソトノホモヨロゴゾドボポョ])[ウオ]/g, "$1").replace(/([ウクスツヌフムユルグズブプュ])ウ/g, "$1"));
+const kanaToRomaji = s => romaji(toKata(s).replace(/ノウエ/g, "ノ\u200bウエ").replace(/([オコソトノホモヨロゴゾドボポョ])ウ/g, "$1").replace(/([オコゴト])オ/g, "$1")
+  .replace(/([ウクスツヌフムユルグズブプュ])ウ/g, "$1")).replace(/\u200b/g, "");
 const cap = s => s && s[0].toUpperCase() + s.slice(1);
 const JA = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u;
-const fixKana = s => s.replace(/[ぁ-ゖァ-ヺー]+/g, k => cap(kanaToRomaji(k)));
+const toHira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
 
-// ---------- 停留所名 → 英語名。読めない字があれば空文字を返す ----------
-const KANSUJI = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
-function englishName(name, tokenize, isRoute) {
-  const words = isRoute ? { ...EN_WORDS, ...EN_ROUTE } : EN_WORDS, keys = Object.keys(words).sort((a, b) => b.length - a.length);
-  let bad = false;
-  const read = s => {
-    const parts = s.split(/([\x21-\x7e]+)/).filter(x => x.trim()).map(p => {
-      if (/^[\x21-\x7e]+$/.test(p)) return p;
-      return cap(tokenize(p).map((t, i, a) => {
-        if (t.surface_form === "下" && i && i === a.length - 1) return "shita";
-        if (/^[ヶケヵ]$/.test(t.surface_form)) return "ga";
-        if (/^[ぁ-ゖァ-ヺー]+$/.test(t.surface_form)) return t.pronunciation && t.surface_form !== "は" && t.surface_form !== "へ" ? romaji(t.pronunciation, t.reading) : kanaToRomaji(t.surface_form);
-        if (!t.pronunciation) { bad = true; return ""; }
-        return romaji(t.pronunciation, t.reading);
-      }).join(""));
-    });
-    return parts.join(" ");
-  };
-  const segment = seg => {
-    let s = seg.trim();
+// ---------- 停留所名とよみ → 英語表記。作れないときは空文字 ----------
+const KANSUJI = "一二三四五六七八九十", NUM_KANA = ["", "いっ|いち", "に", "さん", "よん|し", "ご", "ろく", "なな|しち", "はっ|はち", "きゅう|く", "じゅっ|じっ|じゅう"];
+const chomeOf = s => /^\d+$/.test(s) ? +s : s.length === 2 ? 10 + KANSUJI.indexOf(s[1]) + 1 : KANSUJI.indexOf(s) + 1;
+const cutEnd = (k, list) => { k = k.trimEnd(); const y = list.split("|").sort((a, b) => b.length - a.length).find(y => k.endsWith(y)); return y === undefined ? null : k.slice(0, k.length - y.length); };
+const spell = k => k.split(/\s+/).filter(Boolean).map(x => cap(kanaToRomaji(x))).join(" ");
+const WORD_KEYS = Object.keys(WORDS).sort((a, b) => b.length - a.length);
+function englishFromKana(name, yomi) {
+  const split = s => s.normalize("NFKC").split(/[・･/()]+/).map(x => x.trim()).filter(Boolean);
+  const N = split(name.replace(/\s/g, "")), K = split(toHira(yomi || "")); // よみの空白は、英語表記の区切りになる
+  if (!N.length || !K.length || /[^ぁ-ゖー\x20-\x7e]/.test(K.join(""))) return "";
+  const one = (n, k) => {
     const tail = [];
-    for (let hit = true; s && hit;) {
+    let end = ""; // ハイフンでつなぐ部分
+    const put = w => { tail.unshift(w + end); end = ""; };
+    for (let hit = true; n && hit;) {
       hit = false;
-      if (s.length > 1 && s.endsWith("前")) { s = s.slice(0, -1); hit = true; continue; }
-      const cho = /([一二三四五六七八九十]|\d+)丁目$/.exec(s);
-      if (cho) { tail.unshift(`${KANSUJI[cho[1]] || cho[1]}-chome`); s = s.slice(0, cho.index); hit = true; continue; }
-      const k = keys.find(k => s.endsWith(k));
-      // 「宮城」の城のように、1つの地名の一部なら訳さない
-      if (k && (k.length > 1 || k === "駅" || k === "線" || k === s || s.at(-2) === "の" || tokenize(s).at(-1).surface_form === k)) { tail.unshift(words[k]); s = s.slice(0, -k.length); hit = true; if (s.length > 1) s = s.replace(/の$/, ""); }
+      const cho = /(十[一二三四五六七八九]|[一二三四五六七八九十]|\d+)丁目$/.exec(n);
+      if (cho) {
+        const c = chomeOf(cho[1]), rest = cutEnd(k, "ちょうめ") ?? k;
+        k = cutEnd(rest, c > 10 ? NUM_KANA[c - 10] || "" : NUM_KANA[c] || String(c)) ?? cutEnd(rest, String(c)) ?? rest;
+        if (c > 10) k = cutEnd(k, "じゅう") ?? k;
+        n = n.slice(0, cho.index); put(`${c}-chome`); hit = true; continue;
+      }
+      const w = WORD_KEYS.find(w => n.endsWith(w) && cutEnd(k, WORDS[w][0]) !== null);
+      if (w) {
+        n = n.slice(0, -w.length); k = cutEnd(k, WORDS[w][0]);
+        if (end === "-mae" && !/^(Jutaku|Danchi)$/.test(WORDS[w][1])) end = ""; // 市役所前 → City Hall
+        put(WORDS[w][1]); hit = true;
+        if (n.length > 1 && n.endsWith("の") && k.endsWith("の")) { n = n.slice(0, -1); k = k.slice(0, -1); }
+        continue;
+      }
+      const e = n.at(-1), rest = ENDS[e] && n.length > 1 && !(end && "東西南北".includes(e)) ? cutEnd(k, ENDS[e]) : null;
+      if (rest && (n.length > 2 || "町前口".includes(e))) { end = "-" + kanaToRomaji(k.slice(rest.length)) + end; n = n.slice(0, -1); k = rest; hit = true; }
     }
-    if (tail.length && /^[おご]$/.test(s)) s = ""; // お城 → Castle
-    if (tail[0] === "Century" && /^\d+$/.test(s)) { s += /1[123]$/.test(s) ? "th" : { 1: "st", 2: "nd", 3: "rd" }[s.at(-1)] || "th"; }
-    if (!s) return tail.join(" ");
-    let head = read(s);
-    // 寺・橋は名前の一部なので、読みを残して種類を添える
-    const end = tokenize(s).at(-1);
-    if (!tail.length && s.length > 1 && s.endsWith("寺")) head += " Temple";
-    if (!tail.length && s.length > 1 && s.endsWith("橋") && !(end.surface_form === s && end.pos_detail_1 === "固有名詞")) head += " Bridge";
-    return [head, ...tail].join(" ");
+    if (tail.length && /^[おご]$/.test(n)) n = k = ""; // お城 → Castle
+    if (tail[0] === "Century" && /^\d+$/.test(n)) n = k = n + (/1[123]$/.test(n) ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n.at(-1)] || "th");
+    if (!n) return tail.join(" ") + end;
+    if (!k) return "";
+    // 「JA加賀」「JR金沢」のような英字は、そのまま残して区切る
+    const lead = /^[\x21-\x7e]+/.exec(n)?.[0] || "";
+    const head = [lead, spell(k.startsWith(lead) ? k.slice(lead.length) : k)].filter(Boolean).join(" ");
+    return [head + end, ...tail].join(" ");
   };
-  const out = name.normalize("NFKC").split(/([・/()])/).map(p => p === "・" || p === "/" ? " / " : p === "(" ? " (" : p === ")" ? ")" : segment(p)).join("").replace(/\s+/g, " ").trim();
-  return bad || JA.test(out) ? "" : out;
+  const out = N.length === K.length ? N.map((n, i) => one(n, K[i])) : [spell(K.join(" "))];
+  return out.some(x => !x || JA.test(x)) ? "" : out.join("・");
+}
+
+// 停留所名のよみ（ひらがな）を推測する。読めない字があれば空文字
+function guessYomi(name, tokenize) {
+  let bad = false;
+  const read = p => tokenize(p).map((t, i, a) => {
+    const s = t.surface_form;
+    if (/^[\x21-\x7e]+$/.test(s)) return s;
+    if (/^[ヶケヵ]$/.test(s)) return "が";
+    if (/^[ぁ-ゖァ-ヺー]+$/.test(s)) return toHira(s);
+    if (i && i === a.length - 1) { if (s === "下") return "した"; if (s === "前") return "まえ"; if (s === "口") return "ぐち"; if (s === "橋") return "ばし"; }
+    if (!t.reading || t.reading === "*") { bad = true; return ""; }
+    return toHira(t.reading);
+  }).join("");
+  const out = name.normalize("NFKC").split(/[・･/()\s]+/).filter(Boolean).map(read).join("・").replace(/いちちょうめ/g, "いっちょうめ");
+  return bad ? "" : out;
 }
 
 // ---------- 読みの辞書（kuromoji）。初回だけ受信し、端末の中で動く ----------
