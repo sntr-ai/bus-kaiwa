@@ -1,35 +1,5 @@
-// 質問文と、最初から入っている見本の路線です。
-// 実際のバス会社の路線は、アプリの「設定」からExcelで登録します。
-// ※路線・停留所はすべて架空のサンプルです。
-
-// no: 路線番号
-const ROUTES = [
-  { id: "sakura", no: "1", ja: "さくら線", en: "Sakura Line", zh: "樱花线", stops: [
-    { ja: "さくら駅前", en: "Sakura Station", zh: "樱花站前" },
-    { ja: "本町一丁目", en: "Honmachi 1-chome", zh: "本町一丁目" },
-    { ja: "市役所前", en: "City Hall", zh: "市政府前" },
-    { ja: "中央公園", en: "Central Park", zh: "中央公园" },
-    { ja: "美術館前", en: "Art Museum", zh: "美术馆前" },
-    { ja: "大橋", en: "Ohashi Bridge", zh: "大桥" },
-    { ja: "温泉入口", en: "Hot Spring Entrance", zh: "温泉入口" },
-    { ja: "市民病院", en: "City Hospital", zh: "市民医院" } ] },
-  { id: "minato", no: "2", ja: "みなと線", en: "Minato Line", zh: "港口线", stops: [
-    { ja: "さくら駅前", en: "Sakura Station", zh: "樱花站前" },
-    { ja: "朝市通り", en: "Morning Market Street", zh: "早市街" },
-    { ja: "水族館", en: "Aquarium", zh: "水族馆" },
-    { ja: "みなと公園", en: "Harbor Park", zh: "港口公园" },
-    { ja: "フェリー乗り場", en: "Ferry Terminal", zh: "渡轮码头" } ] },
-  { id: "shiro", no: "3", ja: "お城線", en: "Castle Line", zh: "古城线", stops: [
-    { ja: "さくら駅前", en: "Sakura Station", zh: "樱花站前" },
-    { ja: "お城前", en: "Castle", zh: "城堡前" },
-    { ja: "茶屋街", en: "Teahouse District", zh: "茶屋街" },
-    { ja: "寺町", en: "Teramachi (Temples)", zh: "寺町" },
-    { ja: "展望台", en: "Observation Deck", zh: "观景台" } ] },
-];
-
+// 質問文と案内文です。
 // 質問の label の空白は、ボタン内で改行してよい位置です。
-
-const SAMPLE = { id: "sample", name: "見本（架空の路線）", ic: false, routes: ROUTES };
 
 const YES_NO = [
   { ja: "はい", en: "Yes", zh: "是" },

@@ -55,7 +55,7 @@ async function readXlsx(buf) {
   return book;
 }
 
-// ---------- 表 → バス会社のデータ ----------
+// ---------- 表 → 路線のデータ ----------
 const clean = v => String(v ?? "").replace(/\s+/g, " ").trim();
 const key = v => clean(v).normalize("NFKC").replace(/\s/g, "");
 
@@ -69,25 +69,20 @@ function parseBook(book) {
     const h = s.rows.findIndex(r => r && r.some(c => cols[0].includes(key(c))));
     if (h < 0) { errors.push(`「${name}」シートに「${cols[0][0]}」の見出しがありません。`); return []; }
     const at = cols.map(a => s.rows[h].findIndex(c => a.includes(key(c))));
-    return s.rows.flatMap((r, i) => i > h && r?.some(c => clean(c)) ? [{ row: i + 1, v: at.map(c => c < 0 ? "" : clean(r[c])) }] : []);
+    return s.rows.flatMap((r, i) => i > h && r?.some(c => clean(c)) && !clean(r[at[0]]).startsWith("（記入例）") ? [{ row: i + 1, v: at.map(c => c < 0 ? "" : clean(r[c])) }] : []);
   };
   const R = ["路線名", "路線"], EN = ["英語", "英語名"], ZH = ["中国語", "中国語名"];
 
   const info = Object.fromEntries((find("会社")?.rows || []).filter(Boolean).map(r => [key(r[0]), clean(r[1])]));
-  const name = info["会社名"];
-  if (!name) errors.push("「会社」シートに会社名がありません。");
-  const pick = (k, yes, no) => {
-    const v = info[k];
-    if (v && v !== yes && v !== no) errors.push(`「会社」シートの${k}は「${yes}」か「${no}」で書いてください。`);
-    return v === yes;
-  };
-  const company = { id: name, name, ic: pick("ICカード", "使える", "使えない"), routes: [] };
+  const card = info["ICカード"];
+  if (card && !["使える", "使えない"].includes(card)) errors.push("「会社」シートのICカードは「使える」か「使えない」で書いてください。");
+  const ic = card ? card === "使える" : null, list = [];
 
   const routes = new Map();
   for (const { row, v: [ja, no, en, zh] } of table("路線", [R, ["路線番号", "系統番号", "番号", "系統"], EN, ZH], true)) {
     if (!ja) { errors.push(`「路線」${row}行目：路線名がありません。`); continue; }
     if (routes.has(key(ja))) { errors.push(`「路線」${row}行目：「${ja}」が重複しています。`); continue; }
-    routes.set(key(ja), { id: `${name}/${ja}`, no, ja, en: en || ja, zh: zh || ja, noEn: !en, noZh: !zh, stops: [] });
+    routes.set(key(ja), { id: `北陸鉄道/${ja}`, no, ja, en: en || ja, zh: zh || ja, noEn: !en, noZh: !zh, stops: [] });
   }
 
   let last = "", noEn = 0, noZh = 0;
@@ -103,12 +98,12 @@ function parseBook(book) {
   for (const { noEn: a, noZh: b, ...r } of routes.values()) {
     if (a) noEn++; if (b) noZh++;
     if (r.stops.length < 2) errors.push(`「${r.ja}」の停留所が2つ以上ありません。`);
-    company.routes.push(r);
+    list.push(r);
   }
-  if (!routes.size && !errors.length) errors.push("「路線」シートに路線がありません。");
+  if (!routes.size && !errors.length) errors.push("「路線」シートに路線がありません。記入例の下の行に書いてください。");
   if (noEn) warns.push(`英語名が空欄のものが${noEn}件あります。登録したあとに自動で作ります（通信が必要です）。`);
   if (noZh) warns.push(`中国語名が空欄のものが${noZh}件あります。日本語のまま表示します。`);
-  return { company, errors, warns };
+  return { routes: list, ic, errors, warns };
 }
 
 async function loadBook(file) {
