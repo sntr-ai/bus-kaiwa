@@ -4,7 +4,7 @@ const LANGS = { en: { tag: "en", voice: "en-US", tr: "en", g: "en", name: "Engli
                 zh: { tag: "zh-Hans", voice: "zh-CN", tr: "zh", g: "zh-CN", name: "中文" } };
 
 // ---------- 状態 ----------
-let conf = { route: "free", pat: 0, ic: false, card: false, fav: [], duty: "", recent: [] };
+let conf = { route: "free", pat: 0, ic: false, card: false, qr: false, fav: [], duty: "", recent: [] };
 try { conf = { ...conf, ...JSON.parse(localStorage.getItem("bus-kaiwa") || "{}") }; } catch {}
 // 登録した路線。{ routes, savedAt }
 let data = { routes: [], savedAt: "" };
@@ -52,10 +52,18 @@ const routeHead = r => `${r.no ? `<b class="no">${esc(r.no)}</b>` : ""}${esc(r.j
 const sameRoute = (a, b) => (a.no || "") === (b.no || "") && (a.ja || "") === (b.ja || ""); // 番号と路線名が同じなら同じ路線
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const unsure = r => stopList(r).filter(s => !s.ok).length; // 英語表記をまだ確かめていない停留所の数
+// いま使える支払い方法を並べた言葉。「現金かクレジットカード」など
+const payWays = () => {
+  const on = Object.keys(PAYS).filter(k => conf[k]).map(k => PAYS[k]);
+  const join = (l, cash, sep, or) => { const a = [cash, ...on.map(x => x[l])], z = a.pop(); return a.length ? a.join(sep) + or + z : z; };
+  return { ja: join("ja", "現金", "、", "か"), en: join("en", "cash", ", ", " or "), zh: join("zh", "现金", "、", "或") };
+};
+const payLine = () => { const w = payWays(); return ["ic", "card", "qr"].some(k => conf[k]) ? { en: w.en.replace("cash", "Cash"), zh: w.zh } : { en: "Cash only", zh: "仅限现金" }; };
 const phrase = id => {
   const p = PHRASES.find(x => x.id === id);
   if (p.accepted && conf[p.setting]) return { ...p, ...p.accepted, next: [] };
-  return p.withCard && conf.card ? { ...p, ...p.withCard } : p;
+  const w = payWays();
+  return { ...p, ...Object.fromEntries(["ja", "en", "zh"].map(l => [l, p[l].replace("{pay}", w[l])])) };
 };
 const yen = n => Number(n).toLocaleString("ja-JP");
 const tr = o => `<span class="two">${langs().map(l => `<span lang="${LANGS[l].tag}">${esc(o[l])}</span>`).join("")}</span>`;
@@ -108,7 +116,7 @@ const WAYS = `<button class="btn wide" data-act="add" data-v="paste">コピペ�
 // ---------- 画面 ----------
 const VIEWS = {
   home: () => `<div class="crew"><header class="bar"><h1 tabindex="-1"><small>${esc(routeName(crewRoute()))}</small>${conf.route === "free" ? "乗務中" : `${esc(stops().at(-1).ja)} 行き`}</h1>
-      <button class="btn small" data-act="duty">路線を変える</button></header>
+      <div class="acts"><button class="btn small" data-act="duty">路線を変える</button><button class="btn small" data-act="setup">設定</button></div></header>
     <section><h2>お客様の言語</h2>${seg({ both: "両方", en: "英語", zh: "中国語" })}</section>
     ${tripCard()}
     <section><div class="row"><h2>よく使う</h2>${favs().length ? `<button class="btn small" data-act="favEdit">選び直す</button>` : ""}</div>
@@ -117,7 +125,6 @@ const VIEWS = {
     <section><h2>伝える</h2><div class="tiles">${tile("pad")}${tells(false)}</div>
       <details ${moreOpen ? "open" : ""}><summary>ほかの案内</summary><div class="tiles">${tells(true)}</div></details></section>
     <button class="btn wide" data-act="crewTalk">${ICON.mic}自由に話す・入力する</button>
-    <button class="btn wide" data-act="setup">設定</button>
     <p class="note">必ず停車中に操作してください。</p></div>`,
 
   duty: () => {
@@ -148,8 +155,7 @@ const VIEWS = {
 
   setup: () => `<div class="crew">${crewBar("設定")}
     <button class="btn wide" data-act="routes">登録した路線の一覧</button>
-    <label>Suica・ICOCAなどのICカード<select data-ch="ic"><option value="">使えない</option><option value="1" ${conf.ic ? "selected" : ""}>使える</option></select></label>
-    <label>クレジットカード<select data-ch="card"><option value="">使えない</option><option value="1" ${conf.card ? "selected" : ""}>使える</option></select></label>
+    ${Object.entries(PAYS).map(([k, p]) => `<label>${p.label}<select data-ch="${k}"><option value="">使えない</option><option value="1" ${conf[k] ? "selected" : ""}>使える</option></select></label>`).join("")}
     <button class="btn main wide" data-act="home">これで決定</button></div>`,
 
   // 登録した路線の一覧。1路線ずつ編集・削除できる
@@ -287,7 +293,7 @@ const VIEWS = {
     const who = trip.adult === null ? "" : ["adult", "child"].filter(k => trip[k]).map(k => `${inline(UI[k])} ${trip[k]}`).join("　");
     return pax(UI.total, `<div class="yen">¥${yen(calc(view.expr))}</div>
       ${who ? `<div class="break">${who}</div>` : ""}${/[×＋]\d/.test(view.expr) ? `<div class="break">${showExpr(view.expr.replace(/[×＋]$/, ""))}</div>` : ""}
-      <div class="break"><strong>${tr(conf.ic && conf.card ? UI.cashBoth : conf.ic ? UI.cashIc : conf.card ? UI.cashCard : UI.cash)}</strong></div>
+      <div class="break"><strong>${tr(payLine())}</strong></div>
       <button class="btn wide" data-act="padBack" lang="ja">金額を直す</button>${ackBtns()}`);
   },
 

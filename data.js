@@ -22,7 +22,7 @@ const PHRASES = [
       { ja: "現金", en: "Cash", zh: "现金", next: ["change", "bill"] },
       { ja: "ICカード（Suicaなど）", en: "IC card (Suica, ICOCA…)", zh: "交通IC卡（Suica、ICOCA等）", next: ["ic"] },
       { ja: "クレジットカード", en: "Credit card", zh: "信用卡", next: ["cardng"] },
-      { ja: "スマホ決済（QRコード）", en: "Phone payment (QR code)", zh: "手机支付（二维码）", next: ["phoneng"] },
+      { ja: "QRコード決済", en: "QR code payment", zh: "二维码支付", next: ["phoneng"] },
       { ja: "乗車券・フリーパス", en: "Ticket or day pass", zh: "车票 / 一日券", next: ["showpass"] } ] },
   { id: "ticket", group: "ask", type: "ticket", label: "整理券は 何番ですか",
     ja: "整理券（乗車時に取った紙）の番号は何番ですか。", en: "What number is on the ticket you took when you got on?", zh: "您上车时领取的号码券是几号？" },
@@ -32,15 +32,14 @@ const PHRASES = [
 
   // setting のある案内は、「設定」で使える／使えないが切り替わる
   { id: "ic", setting: "ic", group: "tell", type: "tell", label: "Suica・ICOCA 使えません", next: ["change"],
-    ja: "このバスではSuicaやICOCAは使えません。現金でお支払いください。", en: "Suica, ICOCA and other IC cards cannot be used on this bus. Please pay in cash.", zh: "本车不能使用Suica、ICOCA等交通IC卡，请用现金支付。",
-    // ICカードは使えず、クレジットカードは使えるとき
-    withCard: { ja: "このバスではSuicaやICOCAは使えません。現金かクレジットカードでお支払いください。", en: "Suica, ICOCA and other IC cards cannot be used on this bus. Please pay by cash or credit card.", zh: "本车不能使用Suica、ICOCA等交通IC卡，请用现金或信用卡支付。" },
+    ja: "このバスではSuicaやICOCAは使えません。{pay}でお支払いください。", en: "Suica, ICOCA and other IC cards cannot be used on this bus. Please pay with {pay}.", zh: "本车不能使用Suica、ICOCA等交通IC卡，请用{pay}支付。",
     accepted: { label: "Suica・ICOCA 使えます", ja: "このバスではSuicaやICOCAが使えます。", en: "You can use Suica, ICOCA and other IC cards on this bus.", zh: "本车可以使用Suica、ICOCA等交通IC卡。" } },
   { id: "cardng", setting: "card", group: "tell", more: true, type: "tell", label: "クレジットカード 使えません", next: ["change"],
     ja: "このバスではクレジットカードは使えません。", en: "Credit cards cannot be used on this bus.", zh: "本车不能使用信用卡。",
     accepted: { label: "クレジットカード 使えます", ja: "このバスではクレジットカードが使えます。", en: "You can use a credit card on this bus.", zh: "本车可以使用信用卡。" } },
-  { id: "phoneng", group: "tell", more: true, type: "tell", label: "スマホ決済は 使えません", next: ["change"],
-    ja: "QRコードなどのスマホ決済は使えません。", en: "QR code and other phone payments cannot be used on this bus.", zh: "本车不能使用二维码等手机支付。" },
+  { id: "phoneng", setting: "qr", group: "tell", more: true, type: "tell", label: "QRコード決済 使えません", next: ["change"],
+    ja: "このバスではQRコード決済は使えません。", en: "QR code payment cannot be used on this bus.", zh: "本车不能使用二维码支付。",
+    accepted: { label: "QRコード決済 使えます", ja: "このバスではQRコード決済が使えます。", en: "You can use QR code payment on this bus.", zh: "本车可以使用二维码支付。" } },
   { id: "change", group: "tell", type: "tell", label: "両替を お願いします",
     ja: "運賃箱の両替機で、先に両替してください。", en: "Please get change from the machine on the fare box first.", zh: "请先在投币箱的兑换机换零钱。" },
   { id: "bill", group: "tell", type: "tell", label: "両替は 千円札だけです",
@@ -79,8 +78,11 @@ const UI = {
   listening: { en: "Listening… tap to stop", zh: "正在听…点按停止" },
   micFail: { en: "Could not hear you. Try again, or type.", zh: "没有听清，请重试或打字。" },
   total: { ja: "お支払いは合計この金額です。", en: "Please pay this amount in total.", zh: "请支付以下总金额。" },
-  cash: { en: "Cash only", zh: "仅限现金" },
-  cashIc: { en: "Cash or IC card (Suica, ICOCA…)", zh: "现金或交通IC卡（Suica、ICOCA等）" },
-  cashCard: { en: "Cash or credit card", zh: "现金或信用卡" },
-  cashBoth: { en: "Cash, credit card or IC card (Suica, ICOCA…)", zh: "现金、信用卡或交通IC卡（Suica、ICOCA等）" },
+};
+
+// 「設定」で使える／使えないを選ぶ支払い方法。使えるものだけを {pay} と運賃の画面に並べる
+const PAYS = {
+  ic: { ja: "ICカード", en: "IC card (Suica, ICOCA…)", zh: "交通IC卡（Suica、ICOCA等）", label: "Suica・ICOCAなどのICカード" },
+  card: { ja: "クレジットカード", en: "credit card", zh: "信用卡", label: "クレジットカード" },
+  qr: { ja: "QRコード決済", en: "QR code", zh: "二维码", label: "QRコード決済" },
 };

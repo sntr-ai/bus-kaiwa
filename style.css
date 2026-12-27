@@ -137,3 +137,4 @@ label { display: grid; gap: 6px; font-weight: 700; }
 .pick { display: flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 700; } .pick input { width: 30px; min-height: 30px; height: 30px; margin: 0; flex: none; accent-color: var(--green); }
 .book:has([name=on]:not(:checked)) > :not(.pick) { display: none; }
 .book ol { margin: 8px 0 0; padding-left: 2em; }
+.bar:has(.acts) { flex-wrap: wrap; } .acts { display: flex; gap: 8px; flex: none; margin-left: auto; }
