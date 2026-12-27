@@ -45,6 +45,7 @@ summary::after { content: "を開く"; } details[open] summary::after { content:
 .dirs .btn { border-color: var(--green); padding: 8px; line-height: 1.35; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .trip ul { margin: 6px 0; padding-left: 1.2em; } .trip li { overflow-wrap: anywhere; }
+.btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
 .trip.error { border: 3px solid var(--red); }
 .fav { min-height: 64px; display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; text-align: left; padding: 8px 14px; background: var(--card); border: 2px solid var(--line); border-radius: 10px; font-weight: 700; line-height: 1.35; }
 .fav b { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; }
