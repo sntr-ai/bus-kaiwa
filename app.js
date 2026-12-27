@@ -608,7 +608,7 @@ async function openLink(text) {
 // 開いているページのアドレスにも、いまの路線を入れておく（#a=）。ホーム画面やブックマークに追加すると、
 // ブラウザとは別の保存場所で開かれたり、保存データが消えたりしても、そこから自動で元に戻せる
 let addr = null;
-const setAddr = () => { if (addr !== null && location.hash !== addr) history.replaceState(history.state, "", location.pathname + location.search + addr); };
+const setAddr = () => { if (addr !== null && !location.hash.startsWith("#r=") && location.hash !== addr) history.replaceState(history.state, "", location.pathname + location.search + addr); };
 async function keepAddr() {
   const now = data, code = now.routes.length ? await packRoutes(now.routes).catch(() => "") : "";
   if (now !== data) return; // 待つ間に路線が変わった
@@ -620,6 +620,7 @@ async function readHash() {
   if (h.startsWith("#a=") && !routes().length && !data.savedAt) { // この端末に保存データがないときだけ戻す
     try { if (putRoutes(await unpackRoutes(h.slice(3)))) { render(); toast("登録した路線を元に戻しました"); } } catch {}
   }
+  if (h.startsWith("#r=")) history.replaceState(history.state, "", location.pathname + location.search);
   await keepAddr();
   if (h.startsWith("#r=")) openLink(h);
 }
