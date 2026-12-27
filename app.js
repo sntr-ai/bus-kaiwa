@@ -117,6 +117,7 @@ const VIEWS = {
     <section><h2>伝える</h2><div class="tiles">${tile("pad")}${tells(false)}</div>
       <details ${moreOpen ? "open" : ""}><summary>ほかの案内</summary><div class="tiles">${tells(true)}</div></details></section>
     <button class="btn wide" data-act="crewTalk">${ICON.mic}自由に話す・入力する</button>
+    <button class="btn wide" data-act="setup">設定</button>
     <p class="note">必ず停車中に操作してください。</p></div>`,
 
   duty: () => {
