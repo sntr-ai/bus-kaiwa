@@ -63,9 +63,24 @@ label { display: grid; gap: 6px; font-weight: 700; }
 .answer.urgent { background: var(--red); color: #fff; }
 .answer h1 { font-size: clamp(1.8rem, 8vw, 3rem); line-height: 1.25; overflow-wrap: anywhere; }
 .stack { display: grid; gap: 10px; }
-.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.pad .btn { font-size: 1.6rem; min-height: 68px; }
-.amount { font-size: 2.6rem; font-weight: 700; text-align: right; background: var(--card); border-radius: 10px; padding: 8px 18px; font-variant-numeric: tabular-nums; }
+.pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pad .btn { font-size: 1.6rem; min-height: 62px; padding: 4px; }
+.pad .op { background: var(--green-soft); border-color: var(--green); }
+.pad .span { grid-column: span 2; }
+.pad [data-v="消す"], .pad .span { font-size: 1.1rem; }
+.amount small { display: block; min-height: 1.5em; font-size: 1.05rem; font-weight: 400; color: var(--sub); overflow-wrap: anywhere; }
+.memo { background: var(--card); border-radius: 10px; padding: 8px 14px 12px; }
+.memos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.memos > .btn { display: grid; gap: 0; border-color: var(--green); line-height: 1.35; }
+.memos small { font-weight: 400; font-size: .84rem; }
+.memos.edit { grid-template-columns: 1fr; }
+.step { display: grid; grid-template-columns: 1fr 64px 2.4em 64px; align-items: center; gap: 8px; }
+.step output { text-align: center; font-size: 1.5rem; font-weight: 700; }
+.link { min-height: 48px; padding: 4px 8px; border: 0; background: none; color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; flex: none; }
+.no { display: inline-block; min-width: 1.9em; padding: 0 .4em; margin-right: .5em; border-radius: 6px; background: var(--ink); color: #fff; text-align: center; }
+.noform { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.shot { width: 100%; border: 1px solid var(--line); }
+.amount { font-size: 2.6rem; font-weight: 700; text-align: right; background: var(--card); border-radius: 10px; padding: 8px 18px; line-height: 1.25; font-variant-numeric: tabular-nums; }
 
 /* ---- お客様の画面 ---- */
 .pax { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; background: #fff; }

@@ -1,10 +1,10 @@
 // 質問文と、最初から入っている見本の路線です。
 // 実際のバス会社の路線は、アプリの「設定」からExcelで登録します。
-// ※路線、停留所、運賃はすべて架空のサンプルです。
+// ※路線・停留所はすべて架空のサンプルです。
 
-// flat: 均一運賃（円）。書かなければ距離制。アプリの「設定」でも切り替え可。
+// no: 路線番号
 const ROUTES = [
-  { id: "sakura", ja: "さくら線", en: "Sakura Line", zh: "樱花线", stops: [
+  { id: "sakura", no: "1", ja: "さくら線", en: "Sakura Line", zh: "樱花线", stops: [
     { ja: "さくら駅前", en: "Sakura Station", zh: "樱花站前" },
     { ja: "本町一丁目", en: "Honmachi 1-chome", zh: "本町一丁目" },
     { ja: "市役所前", en: "City Hall", zh: "市政府前" },
@@ -13,13 +13,13 @@ const ROUTES = [
     { ja: "大橋", en: "Ohashi Bridge", zh: "大桥" },
     { ja: "温泉入口", en: "Hot Spring Entrance", zh: "温泉入口" },
     { ja: "市民病院", en: "City Hospital", zh: "市民医院" } ] },
-  { id: "minato", ja: "みなと線", en: "Minato Line", zh: "港口线", stops: [
+  { id: "minato", no: "2", ja: "みなと線", en: "Minato Line", zh: "港口线", stops: [
     { ja: "さくら駅前", en: "Sakura Station", zh: "樱花站前" },
     { ja: "朝市通り", en: "Morning Market Street", zh: "早市街" },
     { ja: "水族館", en: "Aquarium", zh: "水族馆" },
     { ja: "みなと公園", en: "Harbor Park", zh: "港口公园" },
     { ja: "フェリー乗り場", en: "Ferry Terminal", zh: "渡轮码头" } ] },
-  { id: "shiro", flat: 210, ja: "お城線", en: "Castle Line", zh: "古城线", stops: [
+  { id: "shiro", no: "3", ja: "お城線", en: "Castle Line", zh: "古城线", stops: [
     { ja: "さくら駅前", en: "Sakura Station", zh: "樱花站前" },
     { ja: "お城前", en: "Castle", zh: "城堡前" },
     { ja: "茶屋街", en: "Teahouse District", zh: "茶屋街" },
@@ -29,10 +29,7 @@ const ROUTES = [
 
 // 質問の label の空白は、ボタン内で改行してよい位置です。
 
-// 乗った区間の数（1区間、2区間…）ごとの大人運賃。小児は半額で10円未満切り上げ。
-const FARES = [180, 200, 240, 280, 320, 360, 400];
-
-const SAMPLE = { id: "sample", name: "見本（架空の路線）", ic: false, routes: ROUTES.map(r => ({ ...r, steps: FARES })) };
+const SAMPLE = { id: "sample", name: "見本（架空の路線）", ic: false, routes: ROUTES };
 
 const YES_NO = [
   { ja: "はい", en: "Yes", zh: "是" },
@@ -44,10 +41,10 @@ const HAVE = [
 ];
 
 // type: board/alight=停留所, people=人数, choice=選択式, tell=伝えるだけ
-// more: 「ほかの案内」にまとめる  distanceOnly: 均一運賃の路線では出さない
+// more: 「ほかの案内」にまとめる
 // next: 回答のあと乗務員に勧める次の操作
 const PHRASES = [
-  { id: "board", group: "ask", distanceOnly: true, type: "board", label: "どこから 乗りましたか", next: ["people"],
+  { id: "board", group: "ask", type: "board", label: "どこから 乗りましたか", next: ["people"],
     ja: "どのバス停から乗車しましたか。", en: "Where did you get on this bus?", zh: "您是从哪一站上车的？" },
   { id: "people", group: "ask", type: "people", label: "何人分 払いますか", next: ["pay"],
     ja: "何人分支払いますか。", en: "How many people are you paying for?", zh: "您要付几个人的车费？" },
@@ -60,7 +57,7 @@ const PHRASES = [
       { ja: "ICカード（Suicaなど）", en: "IC card (Suica, ICOCA…)", zh: "交通IC卡（Suica、ICOCA等）", next: ["ic"] },
       { ja: "クレジットカード・スマホ決済", en: "Credit card / phone payment", zh: "信用卡 / 手机支付", next: ["cardng"] },
       { ja: "乗車券・フリーパス", en: "Ticket or day pass", zh: "车票 / 一日券", next: ["showpass"] } ] },
-  { id: "ticket", group: "ask", distanceOnly: true, type: "choice", label: "整理券は ありますか", next: ["board"],
+  { id: "ticket", group: "ask", type: "choice", label: "整理券は ありますか", next: ["board"],
     ja: "整理券（乗車時に取る番号の紙）はありますか。", en: "Do you have a numbered ticket from when you got on?", zh: "您有上车时领取的号码券吗？", options: HAVE },
   { id: "sick", group: "ask", type: "choice", label: "具合が 悪いですか",
     ja: "具合が悪いですか。", en: "Are you feeling unwell?", zh: "您身体不舒服吗？",
@@ -80,7 +77,7 @@ const PHRASES = [
     ja: "おつりは出ません。ちょうどの金額を入れてください。", en: "No change is given. Please put in the exact fare.", zh: "不找零，请投入正好的金额。" },
   { id: "payoff", group: "tell", more: true, type: "tell", label: "降りるときに 払います",
     ja: "運賃は降りるときにお支払いください。", en: "Please pay when you get off.", zh: "请在下车时付款。" },
-  { id: "taketicket", group: "tell", distanceOnly: true, type: "tell", label: "整理券を お取りください",
+  { id: "taketicket", group: "tell", type: "tell", label: "整理券を お取りください",
     ja: "整理券を取って、降りるときまでお持ちください。", en: "Please take a numbered ticket and keep it until you get off.", zh: "请领取号码券，并保管到下车时。" },
   { id: "showpass", group: "tell", more: true, type: "tell", label: "券を 見せてください",
     ja: "乗車券・フリーパスを見せてください。", en: "Please show me your ticket or pass.", zh: "请出示您的车票或一日券。" },
