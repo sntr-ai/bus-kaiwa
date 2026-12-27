@@ -2,25 +2,33 @@
 // Excel（.xlsx）を端末内で読み取り、バス会社のデータに変換する。外部には送信しない。
 
 // ---------- .xlsx（zip＋XML）の読み取り ----------
-async function readXlsx(buf) {
+function unzip(buf) {
   const d = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
-  if (buf.byteLength > 4 && d.getUint32(0) === 0xD0CF11E0) throw new Error("古い形式（.xls）か、パスワード付きのファイルです。Excelで「.xlsx」形式・パスワードなしで保存し直してください。");
   let e = buf.byteLength - 22;
   while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error("Excelファイル（.xlsx）として読み取れませんでした。");
+  if (e < 0) return null;
   const dir = {};
   for (let i = d.getUint16(e + 10, true), p = d.getUint32(e + 16, true); i--;) {
     const nl = d.getUint16(p + 28, true);
     dir[dec.decode(u8.subarray(p + 46, p + 46 + nl))] = { m: d.getUint16(p + 10, true), size: d.getUint32(p + 20, true), at: d.getUint32(p + 42, true) };
     p += 46 + nl + d.getUint16(p + 30, true) + d.getUint16(p + 32, true);
   }
-  const xml = async name => {
-    const f = dir[name];
+  // 中のファイルを読み出す流れ（なければ null）
+  return name => {
+    const f = dir[name] || dir[Object.keys(dir).find(k => k.endsWith("/" + name))];
     if (!f) return null;
     const s = f.at + 30 + d.getUint16(f.at + 26, true) + d.getUint16(f.at + 28, true);
-    const raw = new Blob([u8.subarray(s, s + f.size)]);
-    const text = await (f.m ? new Response(raw.stream().pipeThrough(new DecompressionStream("deflate-raw"))) : raw).text();
-    return new DOMParser().parseFromString(text, "application/xml");
+    const raw = new Blob([u8.subarray(s, s + f.size)]).stream();
+    return f.m ? raw.pipeThrough(new DecompressionStream("deflate-raw")) : raw;
+  };
+}
+async function readXlsx(buf) {
+  if (buf.byteLength > 4 && new DataView(buf).getUint32(0) === 0xD0CF11E0) throw new Error("古い形式（.xls）か、パスワード付きのファイルです。Excelで「.xlsx」形式・パスワードなしで保存し直してください。");
+  const open = unzip(buf);
+  if (!open) throw new Error("Excelファイル（.xlsx）として読み取れませんでした。");
+  const xml = async name => {
+    const f = open(name);
+    return f && new DOMParser().parseFromString(await new Response(f).text(), "application/xml");
   };
   const all = (n, t) => [...n.getElementsByTagNameNS("*", t)];
   // ふりがな（rPh）は除いて文字だけ取り出す

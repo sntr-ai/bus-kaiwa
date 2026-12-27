@@ -7,21 +7,21 @@ const LANGS = { en: { tag: "en", voice: "en-US", tr: "en", g: "en", name: "Engli
 let imported = [];
 try { imported = JSON.parse(localStorage.getItem("bus-kaiwa-companies") || "[]"); } catch {}
 const companies = () => [SAMPLE, ...imported];
-let conf = { company: SAMPLE.id, route: "", reverse: false, ic: false, no: {}, fav: [], duty: "", recent: [] };
+let conf = { company: SAMPLE.id, route: "", pat: 0, ic: false, no: {}, fav: [], duty: "", recent: [] };
 try { conf = { ...conf, ...JSON.parse(localStorage.getItem("bus-kaiwa") || "{}") }; } catch {}
 const company = () => companies().find(c => c.id === conf.company) || SAMPLE;
 const routes = () => company().routes;
 if (company() === SAMPLE) conf.company = SAMPLE.id;
-if (!routes().some(r => r.id === conf.route)) conf.route = routes()[0].id;
+if (conf.reverse) { conf.pat = 1; delete conf.reverse; } // 以前の保存形式
+if (conf.route !== "free" && !routes().some(r => r.id === conf.route)) conf.route = routes()[0].id;
 const saveConf = () => { try { localStorage.setItem("bus-kaiwa", JSON.stringify(conf)); } catch {} };
 
-// route: お客様が別の路線を選んだときだけ入る（乗務員の設定は変えない）
-const newTrip = () => ({ route: null, board: null, alight: null, adult: null, child: 0 });
+const newTrip = () => ({ board: null, alight: null, ticket: null, adult: null, child: 0 });
 // 乗務日。深夜便の途中で切り替わらないよう、午前3時で日付を変える
 const today = () => new Date(Date.now() - 3 * 36e5).toLocaleDateString("sv");
 const onDuty = () => conf.duty === today();
 const root = () => onDuty() ? "home" : "duty";
-const tripEmpty = () => trip.board === null && trip.alight === null && trip.adult === null;
+const tripEmpty = () => trip.board === null && trip.alight === null && trip.ticket === null && trip.adult === null;
 
 let lang = "both";
 let trip = newTrip();
@@ -29,9 +29,22 @@ let view = { name: root() };
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const langs = () => lang === "both" ? ["en", "zh"] : [lang];
-const crewRoute = () => routes().find(r => r.id === conf.route);
-const route = () => routes().find(r => r.id === (trip.route ?? conf.route));
-const stops = (r = route()) => conf.reverse ? [...r.stops].reverse() : r.stops;
+// 路線を登録せずに使うとき。停留所の代わりに整理券の番号を聞く
+const FREE = { id: "free", ja: "路線の登録なし", en: "", zh: "", stops: [] };
+const crewRoute = () => conf.route === "free" ? FREE : routes().find(r => r.id === conf.route);
+// 路線の停留所は、片道の一覧（折り返しは逆順）か、公開データの系統ごとの一覧（番号で持つ）のどちらか
+const dirCount = r => r.pats ? r.pats.length : 2;
+const dirStops = (r, d) => r.pats ? (r.pats[d] || r.pats[0]).map(i => { const [ja, en, zh] = company().table[i]; return { ja, en, zh }; }) : d ? [...r.stops].reverse() : r.stops;
+const stops = () => dirStops(crewRoute(), conf.pat);
+// 路線にあるすべての停留所（同じ名前は1つ）
+const stopList2 = (r, c) => r.pats ? [...new Set(r.pats.flat())].map(i => c.table[i]) : r.stops;
+const stopList = r => {
+  const seen = new Map();
+  if (r.pats) for (const i of new Set(r.pats.flat())) { const [ja, en, zh] = company().table[i]; seen.set(ja, { ja, en, zh }); }
+  else for (const x of r.stops) if (!seen.has(x.ja)) seen.set(x.ja, x);
+  return [...seen.values()];
+};
+const usable = p => conf.route !== "free" || !["board", "alight"].includes(p.type);
 // 路線番号。乗務員が入れた番号を優先し、なければ登録データの番号
 const noOf = r => conf.no[r.id] ?? r.no ?? "";
 const routeName = r => (noOf(r) ? noOf(r) + "　" : "") + r.ja;
@@ -63,11 +76,11 @@ const tile = id => `<button class="tile ${item(id).group}" data-act="${id === "p
 const tells = more => PHRASES.filter(p => p.group === "tell" && !p.more === !more).map(p => tile(p.id)).join("");
 let moreOpen = false;
 const norm = s => s.normalize("NFKC").toLowerCase().replace(/\s/g, "");
-const favs = () => conf.fav.filter(id => id === "pad" || PHRASES.some(p => p.id === id));
+const favs = () => conf.fav.filter(id => id === "pad" || PHRASES.some(p => p.id === id && usable(p)));
 
 function tripCard() {
   if (tripEmpty()) return "";
-  const s = stops(), rows = [["路線", route() !== crewRoute() && `${routeName(route())}（設定と違う路線）`], ["乗車", trip.board !== null && s[trip.board].ja],
+  const s = stops(), rows = [["整理券", trip.ticket !== null && (trip.ticket ? trip.ticket + "番" : "なし")], ["乗車", trip.board !== null && s[trip.board].ja],
     ["降車", trip.alight !== null && s[trip.alight].ja], ["人数", trip.adult !== null && `大人${trip.adult}人・子ども${trip.child}人`]];
   return `<section class="trip"><h2>今回のお客様</h2><dl>${rows.map(([k, v]) => v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : "").join("")}</dl>
     <button class="btn main wide" data-act="pad">運賃を計算する</button>
@@ -87,43 +100,59 @@ const ackBtns = () => `<button class="opt go" data-act="ack" data-v="ok">${tr(UI
 
 // ---------- 画面 ----------
 const VIEWS = {
-  home: () => `<div class="crew"><header class="bar"><h1 tabindex="-1"><small>${company() === SAMPLE ? "" : `${esc(company().name)}　`}${esc(routeName(crewRoute()))}</small>${esc(stops(crewRoute()).at(-1).ja)} 行き</h1>
+  home: () => `<div class="crew"><header class="bar"><h1 tabindex="-1"><small>${company() === SAMPLE ? "" : `${esc(company().name)}　`}${esc(routeName(crewRoute()))}</small>${conf.route === "free" ? "乗務中" : `${esc(stops().at(-1).ja)} 行き`}</h1>
       <button class="btn small" data-act="duty">路線を変える</button></header>
     <section><h2>お客様の言語</h2>${seg({ both: "両方", en: "英語", zh: "中国語" })}</section>
     ${tripCard()}
     <section><div class="row"><h2>よく使う</h2>${favs().length ? `<button class="btn small" data-act="favEdit">選び直す</button>` : ""}</div>
       ${favs().length ? `<div class="tiles">${favs().map(tile).join("")}</div>` : `<button class="btn wide" data-act="favEdit">よく使う質問を登録する</button>`}</section>
-    <section><h2>聞く</h2><div class="tiles">${PHRASES.filter(p => p.group === "ask").map(p => tile(p.id)).join("")}</div></section>
+    <section><h2>聞く</h2><div class="tiles">${PHRASES.filter(p => p.group === "ask" && usable(p)).map(p => tile(p.id)).join("")}</div></section>
     <section><h2>伝える</h2><div class="tiles">${tile("pad")}${tells(false)}</div>
       <details ${moreOpen ? "open" : ""}><summary>ほかの案内</summary><div class="tiles">${tells(true)}</div></details></section>
     <button class="btn wide" data-act="crewTalk">${ICON.mic}自由に話す・入力する</button>
-    <p class="note">必ず停車中に操作してください。${company() === SAMPLE ? "いまの路線・停留所は架空の見本です。" : ""}</p></div>`,
+    <p class="note">必ず停車中に操作してください。${company() === SAMPLE && conf.route !== "free" ? "いまの路線・停留所は架空の見本です。" : ""}</p></div>`,
 
   duty: () => {
     const c = company(), rs = c.routes;
     const card = r => {
-      const s = r.stops, loop = s[0].ja === s.at(-1).ja && s.length > 2;
-      const btn = (rev, to) => `<button class="btn" data-act="start" data-v="${esc(r.id)}" data-rev="${rev}">${esc(to)}</button>`;
-      return `<li class="trip" data-find="${esc(norm([noOf(r), r.ja, ...s.map(x => x.ja)].join(" ")))}"><div class="row"><h2>${noOf(r) ? `<b class="no">${esc(noOf(r))}</b>` : ""}${esc(r.ja)}</h2>${view.noEdit === r.id ? "" : `<button class="link" data-act="noEdit" data-v="${esc(r.id)}">${noOf(r) ? "番号を直す" : "番号を入れる"}</button>`}</div>
-        ${view.noEdit === r.id ? `<form class="noform" data-id="${esc(r.id)}"><label>路線番号<input name="no" value="${esc(noOf(r))}" maxlength="8" autocomplete="off"></label><button class="btn main">決定</button></form>` : ""}<div class="dirs">${loop
-        ? btn("", s[1].ja + " 方面") + btn("1", s.at(-2).ja + " 方面") : btn("", s.at(-1).ja + " 行き") + btn("1", s[0].ja + " 行き")}</div></li>`;
+      const n = dirCount(r), all = Array.from({ length: n }, (_, d) => dirStops(r, d));
+      const to = all.map(s => s[0].ja === s.at(-1).ja && s.length > 2 ? `${s[1].ja} 方面` : `${s.at(-1).ja} 行き`);
+      // 同じ行き先が複数あるときは、始発や経由地で見分ける
+      const btns = all.map((s, d) => {
+        const same = all.filter((_, x) => x !== d && to[x] === to[d]);
+        const from = same.length && `${s[0].ja} 発`, still = same.filter(x => x[0].ja === s[0].ja);
+        const via = still.length && s.find(x => !still.some(o => o.some(y => y.ja === x.ja)));
+        const sub = [from, still.length && (via ? `${via.ja} 経由` : `${s.length}停留所`)].filter(Boolean).join("・");
+        return `<button class="btn" data-act="start" data-v="${esc(r.id)}" data-pat="${d}"><span>${esc(to[d])}${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
+      });
+      return `<li class="trip" data-find="${esc(norm([noOf(r), r.ja, ...stopList(r).map(x => x.ja)].join(" ")))}"><div class="row"><h2>${noOf(r) ? `<b class="no">${esc(noOf(r))}</b>` : ""}${esc(r.ja)}</h2>${view.noEdit === r.id ? "" : `<button class="link" data-act="noEdit" data-v="${esc(r.id)}">${noOf(r) ? "番号を直す" : "番号を入れる"}</button>`}</div>
+        ${view.noEdit === r.id ? `<form class="noform" data-id="${esc(r.id)}"><label>路線番号<input name="no" value="${esc(noOf(r))}" maxlength="8" autocomplete="off"></label><button class="btn main">決定</button></form>` : ""}
+        <div class="dirs">${btns.slice(0, 4).join("")}</div>${n > 4 ? `<details><summary>ほかの行き先（${n - 4}）</summary><div class="dirs">${btns.slice(4).join("")}</div></details>` : ""}</li>`;
     };
     const recent = rs.length > 5 ? conf.recent.map(id => rs.find(r => r.id === id)).filter(Boolean) : [];
     return `<div class="crew"><header class="bar"><h1 tabindex="-1"><small>${esc(c.name)}</small>乗務する路線を選ぶ</h1>${onDuty() ? back : ""}</header>
-    ${c === SAMPLE ? `<section class="trip"><h2>はじめに、自社の路線を入れてください</h2><p>会社から配られたExcelがあれば、全路線を一度に入れられます。ないときは、路線図などのスクショから1路線ずつ入れられます。</p><button class="btn main wide" data-act="importer">Excelを読み込む</button><button class="btn wide" data-act="shot">スクショから入れる</button></section>` : ""}
+    ${c === SAMPLE ? `<section class="trip"><h2>はじめに、どちらかを選んでください</h2>
+      <button class="btn main wide" data-act="feeds">バス会社をさがす</button><p class="note">路線を公開している会社なら、選ぶだけで全路線が入ります。</p>
+      <button class="btn wide" data-act="free">路線を登録せずに始める</button><p class="note">整理券の番号を聞き、運賃表示を見て計算します。停留所の一覧は出ません。</p>
+      <details><summary>ほかの入れ方</summary><div class="stack"><button class="btn wide" data-act="importer">Excelを読み込む</button><button class="btn wide" data-act="shot">スクショから入れる</button></div></details></section>
+      <h2>見本の路線でためす</h2>` : c.to && c.to < today() ? `<section class="trip error"><p>この路線データは${esc(fmtDay(c.to))}で期限が切れています。</p><button class="btn main wide" data-act="feedUpdate">新しいデータを受け取る</button></section>` : ""}
     ${rs.length > 5 ? `<label>路線番号・路線名・停留所名でさがす<input type="search" id="find" autocomplete="off"></label>` : ""}
     ${recent.length ? `<section id="recent"><h2>最近乗務した路線</h2><ul class="routes">${recent.map(card).join("")}</ul></section>` : ""}
     <section>${recent.length ? "<h2>すべての路線</h2>" : ""}<ul class="routes" id="routes">${rs.map(card).join("")}</ul><p id="none" hidden>見つかりません。別の言葉でさがしてください。</p></section>
     ${onDuty() ? `<button class="btn wide" data-act="endDuty">今日の乗務を終える</button>` : ""}
-    ${c === SAMPLE ? "" : `<button class="btn wide" data-act="shot">スクショから路線を追加する</button>`}
+    ${c === SAMPLE ? "" : `<button class="btn wide" data-act="free">路線を選ばずに始める</button>`}
     <button class="btn wide" data-act="setup">設定</button>
-    <p class="note">${c === SAMPLE ? "いまの路線・停留所は架空の見本です。" : c.savedAt ? `路線データ：${esc(c.savedAt)}に読み込み` : ""}</p></div>`;
+    <p class="note">${c === SAMPLE ? "いまの路線・停留所は架空の見本です。" : `${c.savedAt ? `路線データ：${esc(c.savedAt)}に読み込み` : ""}${c.license ? `<br>出典：${esc(c.org)}「${esc(c.feed)}」（${esc(c.license)}、<a href="https://gtfs-data.jp/" target="_blank" rel="noopener noreferrer">GTFSデータリポジトリ</a>）を加工して使用。有効期限：${esc(fmtDay(c.to))}` : ""}`}</p></div>`;
   },
 
   setup: () => { const c = company(); return `<div class="crew">${crewBar("設定")}
     <label>バス会社<select data-ch="company">${companies().map(x => `<option value="${esc(x.id)}" ${x === c ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
     ${c === SAMPLE ? "" : `<button class="btn wide" data-act="delCompany">${view.del ? "本当に削除する" : "この会社をこのスマホから削除"}</button>`}
-    <button class="btn wide" data-act="importer">${c === SAMPLE ? "Excelで全路線を読み込む" : "Excelで全路線を入れ替える"}</button>
+    <section class="trip"><h2>路線を入れる</h2>
+      ${c.key ? `<button class="btn wide" data-act="feedUpdate">この会社のデータを新しくする</button>` : ""}
+      <button class="btn main wide" data-act="feeds">バス会社をさがす</button>
+      <button class="btn wide" data-act="importer">Excelで全路線を入れる</button>
+      <button class="btn wide" data-act="shot">スクショから1路線ずつ入れる</button></section>
     ${c === SAMPLE ? "" : `<button class="btn wide" data-act="names">停留所の英語名を確認・直す</button>`}
     <label>Suica・ICOCAなどのICカード<select data-ch="ic"><option value="">使えない</option><option value="1" ${conf.ic ? "selected" : ""}>使える</option></select></label>
     <button class="btn main wide" data-act="home">これで決定</button></div>`; },
@@ -138,34 +167,43 @@ const VIEWS = {
     const list = a => `<ul>${a.slice(0, 20).map(x => `<li>${esc(x)}</li>`).join("")}${a.length > 20 ? `<li>ほか${a.length - 20}件</li>` : ""}</ul>`;
     return `<div class="crew">${crewBar("バス会社の路線を登録")}
     ${p && !bad ? `<section class="trip"><h2>この内容で登録しますか</h2><p><strong>${esc(p.company.name)}</strong>　${p.company.routes.length}路線　ICカード${p.company.ic ? "使える" : "使えない"}</p>
-      <ul>${p.company.routes.map(r => `<li>${r.no ? `${esc(r.no)}　` : ""}${esc(r.ja)}：${r.stops.length}停留所</li>`).join("")}</ul>
+      <ul>${p.company.routes.map(r => `<li>${r.no ? `${esc(r.no)}　` : ""}${esc(r.ja)}：${stopList2(r, p.company).length}停留所</li>`).join("")}</ul>
       ${p.warns.length ? `<div><strong>確認してください</strong>${list(p.warns)}</div>` : ""}
       ${imported.some(c => c.id === p.company.id) ? `<p><strong>登録済みの同じ会社のデータを置き換えます。スクショから足した路線もなくなります。</strong></p>` : ""}
       <button class="btn main wide" data-act="saveCompany">この内容で登録する</button></section>` : ""}
     ${bad ? `<section class="trip error"><h2>登録できませんでした</h2><p>次のところを直して、もう一度選んでください。</p>${list(p.errors)}</section>` : ""}
     <section class="trip"><h2>${p ? "別のファイルを選ぶ" : "乗務員の方：配られたファイルを選ぶ"}</h2>
-      <label>Excelファイル（.xlsx）<input type="file" data-ch="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      <label>Excelファイル（.xlsx）か、公開データ（GTFSの.zip）<input type="file" data-ch="file" accept=".xlsx,.zip,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
       <p class="note">ファイルはこの端末の中だけで読み取り、外部には送信しません。</p></section>
     ${!p ? `<section class="trip"><h2>本部の方：路線の表を作る</h2><p>全路線の番号と停留所を、1つのExcelにまとめて書きます。このページで読み込んで間違いがないか確かめてから、乗務員に配ってください。</p>
       <a class="btn wide" href="template.xlsx" download="路線登録ひな形.xlsx">Excelのひな形を受け取る</a></section>` : ""}</div>`;
   },
 
+  feeds: () => `<div class="crew">${crewBar("バス会社をさがす")}
+    <label>都道府県<select id="feedpref"><option value="">すべて</option>${PREFS.map((p, i) => `<option value="${i + 1}" ${conf.pref == i + 1 ? "selected" : ""}>${p}</option>`).join("")}</select></label>
+    <label>会社名・バスの名前<input type="search" id="feedq" autocomplete="off"></label>
+    <p id="feedstat" role="status">一覧を受信しています。</p>
+    <ul class="routes" id="feedlist"></ul>
+    <p class="note">会社や自治体が公開しているデータの一覧です。載っていない会社は、Excelかスクショで入れるか、路線を登録せずにお使いください。</p></div>`,
+
   // 英語名の確認。空欄は自動で作った名前で埋め、乗務員が直せる
   names: () => {
-    const r = routes().find(x => x.id === view.rid), seen = new Set();
+    const r = routes().find(x => x.id === view.rid);
     const row = (o, k) => `<label class="name"><span>${esc(o.ja)}</span><input data-name="${esc(k)}" value="${esc(noEn(o) ? "" : o.en)}" lang="en" maxlength="80" autocomplete="off" autocapitalize="words"></label>`;
     return `<div class="crew">${crewBar("お客様に見せる英語名")}
     <p>駅や城などは英語に訳し、地名は読みをローマ字にしています。<strong>読み方の間違いがないか確かめてください。</strong>ひらがなで入れるとローマ字に変わります。</p>
     ${view.first ? "" : `<label>路線<select data-ch="nameRoute">${routes().map(x => `<option value="${esc(x.id)}" ${x === r ? "selected" : ""}>${esc(routeName(x))}</option>`).join("")}</select></label>`}
     <p id="namestat" role="status"></p>
-    <form class="trip" id="nameform"><h2>路線名</h2>${row(r, "@route")}<h2>停留所</h2>${r.stops.filter(s => !seen.has(s.ja) && seen.add(s.ja)).map(s => row(s, s.ja)).join("")}
+    <form class="trip" id="nameform"><h2>路線名</h2>${row(r, "@route")}<h2>停留所</h2>${stopList(r).map(s => row(s, s.ja)).join("")}
       <button class="btn main wide">この英語名で決定</button></form>
     <p class="note">バス会社の公式の英語名ではありません。公式の表記がわかるときは、そちらに直してください。</p></div>`;
   },
 
   // 路線図などのスクショから停留所名を読み取り、1路線ずつ足す
   shot: () => `<div class="crew">${crewBar("スクショから路線を入れる")}
-    <section class="trip"><h2>1. スクショを選ぶ</h2><p>停留所名が並んだ画面を撮ったものを選んでください。何枚でも選べます。</p>
+    <section class="trip"><h2>1. スクショを選ぶ</h2><div class="caution"><strong>うまく読み取るために</strong><ul>
+        <li>写真アプリで、<strong>停留所名の部分だけに切り取って</strong>から選んでください。時計・ボタン・広告なども文字として取り込まれます。</li>
+        <li><strong>時刻表は避けてください。</strong>停留所名が略されていることがあります。路線図や停留所の一覧が向いています。</li></ul></div>
       <label>スクショ・写真<input type="file" data-ch="shots" accept="image/*" multiple></label>
       <p id="ocr" role="status">${esc(view.status || "")}</p>
       <p class="note">画像はこの端末の中だけで読み取り、外部には送信しません。初回は読み取り用の部品を受信するため、時間がかかります。</p></section>
@@ -173,10 +211,10 @@ const VIEWS = {
       <label>会社名<input name="name" required maxlength="40" value="${esc(company() === SAMPLE ? "" : company().name)}"></label>
       <label>路線番号（なければ空欄）<input name="no" maxlength="8" autocomplete="off"></label>
       <label>路線名<input name="ja" required maxlength="40" autocomplete="off"></label>
-      <label>停留所（1行に1つ、始発から順に）<textarea name="stops" id="stops" required rows="10"></textarea></label>
-      <p class="note">読み取りには間違いがあります。必ず元の画面と見比べてください。英語名は次の画面で自動で作ります。</p>
+      <h2>停留所（始発から順に）</h2><div id="lines" class="stack"></div><button type="button" class="btn wide" data-act="lineAdd">停留所を1つ足す</button>
+      <p class="note">停留所でなさそうな行は、はじめから消してあります。残すときは「戻す」を押してください。略称は正式な名前に直してください。英語名は次の画面で自動で作ります。</p>
       <button class="btn main wide">この路線を登録する</button></form>
-    <div class="stack">${(view.urls || []).map(u => `<img src="${u}" alt="選んだスクショ" class="shot">`).join("")}</div></div>`,
+    <div class="stack" id="shots"></div></div>`,
 
   show: () => {
     const p = phrase(view.id);
@@ -191,12 +229,13 @@ const VIEWS = {
         <button data-act="count" data-k="${k}" data-v="1" aria-label="${UI[k].en} +1" ${n[k] > 98 ? "disabled" : ""}>＋</button></div>`).join("") +
         `<button class="opt go" data-act="people" ${n.adult + n.child ? "" : "disabled"}>${tr(UI.done)}</button>${otherBtn()}`);
     }
-    // 停留所：路線のプルダウン → 停留所の一覧
+    if (p.type === "ticket") return pax(p, `<output class="num" aria-live="polite">${esc(view.num || "") || "&nbsp;"}</output>
+      <div class="pad3">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0"].map(k => `<button class="btn" data-act="num" data-v="${k}" ${k === "⌫" ? 'aria-label="Delete"' : ""}>${k}</button>`).join("")}</div>
+      <button class="opt go" data-act="ticket" ${view.num ? "" : "disabled"}>${tr(UI.done)}</button><button class="opt plain" data-act="noTicket">${tr(UI.noTicket)}</button>${otherBtn()}`);
+    // 停留所の一覧
     const from = p.type === "alight" ? (trip.board ?? 0) + 1 : 0;
     const to = p.type === "board" ? stops().length - 2 : stops().length - 1;
-    return pax(p, `<label><span>${inline(UI.route)}</span><select data-ch="paxRoute">${routes().map(r =>
-        `<option value="${esc(r.id)}" ${r.id === route().id ? "selected" : ""}>${esc((noOf(r) ? noOf(r) + "　" : "") + [...new Set([...langs().map(l => r[l]), r.ja])].join(" / "))}</option>`).join("")}</select></label>
-      <ul class="stops">${stops().map((s, i) => i < from || i > to ? "" : `<li><button data-act="stop" data-v="${i}"><span class="two">${langs().map(l =>
+    return pax(p, `<ul class="stops">${stops().map((s, i) => i < from || i > to ? "" : `<li><button data-act="stop" data-v="${i}"><span class="two">${langs().map(l =>
         `<span lang="${LANGS[l].tag}">${esc(s[l])}</span>`).join("")}</span><small lang="ja">${esc(s.ja)}</small></button></li>`).join("")}</ul>
       <button class="opt plain" data-act="ack" data-v="dontKnow">${tr(UI.dontKnow)}</button>${otherBtn()}`);
   },
@@ -338,7 +377,7 @@ async function sendCrew() {
 
 // ---------- バス会社の登録 ----------
 function useCompany(id) {
-  conf.company = id; conf.route = routes()[0].id; conf.reverse = false; conf.ic = company().ic;
+  conf.company = id; conf.route = routes()[0].id; conf.pat = 0; conf.ic = company().ic;
   trip = newTrip(); saveConf();
 }
 function storeCompanies(list) {
@@ -348,10 +387,48 @@ function storeCompanies(list) {
 }
 async function readFile(file) {
   if (!file) return;
-  const mine = view, parsed = await loadBook(file);
+  const mine = view;
+  let parsed;
+  if (/\.zip$/i.test(file.name)) {
+    try { parsed = { company: { ...await parseGtfs(await file.arrayBuffer(), { id: "zip:" + file.name, name: "" }) }, errors: [], warns: [] }; }
+    catch (e) { parsed = { errors: [/[ぁ-ん]/.test(e.message) ? e.message : "ファイルを読み取れませんでした。"], warns: [] }; }
+  } else parsed = await loadBook(file);
   if (view === mine) go("importer", { parsed });
 }
 
+// 公開データからの登録
+let feeds = [];
+const fmtDay = d => d ? new Date(d + "T00:00").toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric" }) : "不明";
+function showFeeds() {
+  const pref = +document.getElementById("feedpref").value, q = norm(document.getElementById("feedq").value);
+  const hit = feeds.filter(f => (!pref || f.pref === pref) && (!q || norm(f.org + f.name).includes(q)));
+  document.getElementById("feedstat").textContent = !pref && !q ? `${feeds.length}件あります。都道府県か名前でしぼってください。` : hit.length ? `${hit.length}件` : "見つかりません。公開データのない会社かもしれません。";
+  document.getElementById("feedlist").innerHTML = (pref || q ? hit.slice(0, 60) : []).map(f => `<li><button class="btn wide feed" data-act="feed" data-v="${esc(f.key)}"><span>${esc(f.name)}<small>${esc(f.org)}${f.pref ? `・${PREFS[f.pref - 1] || ""}` : ""}</small></span></button></li>`).join("");
+}
+function openFeeds() {
+  go("feeds"); const mine = view;
+  loadFeeds().then(l => { feeds = l; if (view === mine) showFeeds(); }).catch(() => { if (view === mine) document.getElementById("feedstat").textContent = "一覧を受信できませんでした。電波のよいところで開き直してください。"; });
+}
+async function useFeed(key) {
+  const mine = view;
+  toast("路線データを受信しています");
+  try {
+    const f = (await loadFeeds()).find(x => x.key === key);
+    if (!f) throw new Error("このデータは公開が終わっています。");
+    const r = await fetch(f.url);
+    if (!r.ok) throw new Error("feed");
+    const c = await parseGtfs(await r.arrayBuffer(), { id: "gtfs:" + key, key, name: f.name.includes(f.org) || f.org === f.name ? f.name : `${f.org} ${f.name}`, org: f.org, feed: f.name, license: f.license, to: f.to, savedAt: savedAt() });
+    if (view !== mine) return;
+    const old = imported.find(x => x.id === c.id);
+    c.ic = old ? (conf.company === c.id ? conf.ic : old.ic) : false;
+    if (old?.fix) { c.fix = old.fix; c.table = c.table.map(([ja, en, zh]) => [ja, c.fix[ja] || en, zh]); }
+    c.routes.push(...(old?.routes || []).filter(r => !r.pats)); // スクショで足した路線は残す
+    if (!storeCompanies([...imported.filter(x => x.id !== c.id), c])) return;
+    useCompany(c.id); conf.duty = ""; saveConf(); goHome(); toast(`${c.routes.length}路線を入れました。${old ? "" : "ICカードが使える会社は、「設定」で切り替えてください"}`);
+  } catch (e) { toast(/[ぁ-ん]/.test(e.message) ? e.message : "受信できませんでした。電波のよいところで、もう一度お試しください"); }
+}
+
+// スクショからの登録
 const OCR = { src: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", integrity: "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" };
 const loadOcr = () => self.Tesseract ? Promise.resolve() : new Promise((ok, no) => {
   const t = Object.assign(document.createElement("script"), { ...OCR, crossOrigin: "anonymous", onload: ok, onerror: () => { t.remove(); no(new Error("load")); } });
@@ -369,11 +446,21 @@ const stopLines = text => text.split("\n").map(l => l.normalize("NFKC")
     .replace(/(?<=[^\x00-\x7f]) +(?=[^\x00-\x7f])/g, "").replace(/\d{1,2}[::]\d{2}/g, " ")
     .replace(/^(?:[^\p{L}\p{N}]+|\d+(?=[\s.):])|[A-Za-z](?=\s))+/u, "").replace(/^[\x21-\x7e]{1,3} +(?=[^\x00-\x7f])/, "").replace(/[^\p{L}\p{N})]+$/u, "").trim())
   .filter(l => /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]{2}|^[\p{sc=Han}]/u.test(l) && l.length <= 30);
+// 乗換案内や時刻表の画面によくある、停留所名ではない言葉
+const NOT_STOP = /時刻|検索|乗換|乗り換え|運賃|料金|所要|\d+円|\d+分|約\d|ルート|地図|閉じる|戻る|設定|共有|広告|お気に入り|現在|遅れ|定刻|到着|出発|予定|平日|土曜|日曜|祝日|休日|始発|終電|終バス|のりば|番線|詳細|表示|ログイン|メニュー|アプリ|ホーム$|お知らせ|停留所|バス停|行き$|方面|発$|着$|徒歩|経由|保存|登録|更新|線$/;
+function addLine(text, off) {
+  const d = document.createElement("div");
+  d.className = "line" + (off ? " off" : "");
+  d.innerHTML = `<input aria-label="停留所名" maxlength="80" value="${esc(text)}"><button type="button" class="btn small" data-act="lineOff">${off ? "戻す" : "消す"}</button>`;
+  document.getElementById("lines").append(d);
+  return d.querySelector("input");
+}
 async function readShots(files) {
   if (!files.length) return;
-  const mine = view, box = () => document.getElementById("stops");
+  const mine = view;
+  let got = 0;
   const status = t => { mine.status = t; if (view === mine) document.getElementById("ocr").textContent = t; };
-  document.querySelector(".stack:last-child").replaceChildren(...[...files].map(f => Object.assign(new Image(), { src: URL.createObjectURL(f), alt: "選んだスクショ", className: "shot" })));
+  document.getElementById("shots").replaceChildren(...[...files].map(f => Object.assign(new Image(), { src: URL.createObjectURL(f), alt: "選んだスクショ", className: "shot" })));
   let worker;
   try {
     status("読み取りの準備をしています");
@@ -384,24 +471,24 @@ async function readShots(files) {
       status(`読み取っています（${++n}/${files.length}枚）`);
       const { data } = await worker.recognize(await forOcr(f));
       if (view !== mine) return;
-      box().value = [box().value.trim(), ...stopLines(data.text)].filter(Boolean).join("\n");
+      for (const l of stopLines(data.text)) { addLine(l, NOT_STOP.test(l)); got++; }
     }
-    status(box().value ? "読み取りました。下の欄で間違いを直してください。" : "停留所名を読み取れませんでした。下の欄に入力してください。");
+    status(got ? "読み取りました。下の一覧で、停留所でないものを消し、間違いを直してください。" : "停留所名を読み取れませんでした。下の欄に入力してください。");
   } catch { status("読み取れませんでした。電波のよいところでもう一度選ぶか、下の欄に入力してください。"); }
   finally { worker?.terminate(); }
 }
 function saveShot(f) {
   const name = f.name.trim(), ja = f.ja.trim();
-  const list = f.stops.split("\n").map(l => l.split(/[/／]/).map(x => x.trim())).filter(a => a[0]).map(([j, en, zh]) => ({ ja: j, en: en || j, zh: zh || j }));
+  const list = [...document.querySelectorAll("#lines .line:not(.off) input")].map(i => i.value.split(/[/／]/).map(x => x.trim())).filter(a => a[0]).map(([j, en, zh]) => ({ ja: j, en: en || j, zh: zh || j }));
   if (!name || !ja) return toast("会社名と路線名を入れてください");
   if (list.length < 2) return toast("停留所を2つ以上入れてください");
-  const old = imported.find(c => c.id === name), id = `${name}/${ja}`;
+  const old = imported.find(c => c.name === name), cid = old?.id || name, id = `${cid}/${ja}`;
   if (old?.routes.some(r => r.id === id) && view.again !== id) { view.again = id; return toast(`「${ja}」は登録済みです。置き換えるときは、もう一度押してください`); }
   const c = { ...(old || { id: name, name, ic: false }), savedAt: savedAt() };
   c.routes = [...(old?.routes || []).filter(r => r.id !== id), { id, ja, en: ja, zh: ja, no: f.no.trim(), stops: list }];
   if (!storeCompanies([...imported.filter(x => x !== old), c])) return;
   delete conf.no[id];
-  if (conf.company !== name) useCompany(name);
+  if (conf.company !== cid) useCompany(cid);
   conf.duty = ""; trip = newTrip(); saveConf(); openNames(id, true); toast(`「${ja}」を登録しました。英語名を確かめてください`);
 }
 const savedAt = () => new Date().toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric" });
@@ -411,7 +498,7 @@ const noEn = o => !o.en || (o.en === o.ja && JA.test(o.ja));
 function openNames(rid, first) {
   go("names", { rid, first });
   const mine = view, r = routes().find(x => x.id === rid);
-  if (![r, ...r.stops].some(noEn)) return;
+  if (![r, ...stopList(r)].some(noEn)) return;
   const status = t => { if (view === mine) document.getElementById("namestat").textContent = t; };
   status("英語名を作っています。");
   onDict = n => status(`読みの辞書を受信しています（${n}%）。初回だけ約18MBを受信するので、Wi-Fiをおすすめします。`);
@@ -425,22 +512,28 @@ function openNames(rid, first) {
     status(left ? `${left}件は読み方がわかりませんでした。空欄に入れてください。` : "英語名を作りました。確かめてください。");
   }).catch(() => status("英語名を自動で作れませんでした。電波のよいところで開き直すか、下の欄に入れてください。"));
 }
+const crewOf = id => routes().find(r => r.id === id);
 function saveNames(form) {
   const v = Object.fromEntries([...form.querySelectorAll("[data-name]")].map(i => [i.dataset.name, fixKana(i.value.trim())]));
   const c = { ...company() };
-  c.routes = c.routes.map(r => r.id !== view.rid ? r : { ...r, en: v["@route"] || r.ja, stops: r.stops.map(s => ({ ...s, en: v[s.ja] || s.ja })) });
+  c.routes = c.routes.map(r => r.id !== view.rid ? r : { ...r, en: v["@route"] || r.ja, ...(r.stops && { stops: r.stops.map(s => ({ ...s, en: v[s.ja] || s.ja })) }) });
+  if (crewOf(view.rid)?.pats) {
+    // 直したものは控えておき、データを新しくしたときにも引き継ぐ
+    c.fix = { ...c.fix };
+    c.table = c.table.map(([ja, en, zh]) => { if (v[ja] && v[ja] !== en) c.fix[ja] = en = v[ja]; return [ja, en, zh]; });
+  }
   if (!storeCompanies(imported.map(x => x.id === c.id ? c : x))) return;
   goHome(); toast("英語名を保存しました");
 }
 // Excelで入れた路線の空欄をまとめて埋める
 async function fillNames(id) {
-  if (!imported.find(c => c.id === id)?.routes.some(r => [r, ...r.stops].some(noEn))) return;
+  if (!imported.find(c => c.id === id)?.routes.some(r => r.stops && [r, ...r.stops].some(noEn))) return;
   toast("読み込みました。空欄の英語名を作っています。初回は約18MBを受信します");
   try {
     const tk = await loadTokenizer(), memo = {};
     let n = 0;
     const en = (o, isRoute) => { if (!noEn(o)) return o; const e = memo[(isRoute ? "@" : "") + o.ja] ??= englishName(o.ja, tk, isRoute); if (e) n++; return { ...o, en: e || o.ja }; };
-    const list = imported.map(c => c.id !== id ? c : { ...c, routes: c.routes.map(r => ({ ...en(r, true), stops: r.stops.map(s => en(s)) })) });
+    const list = imported.map(c => c.id !== id ? c : { ...c, routes: c.routes.map(r => !r.stops ? r : ({ ...en(r, true), stops: r.stops.map(s => en(s)) })) });
     if (storeCompanies(list)) toast(`英語名を${n}件作りました。「設定」の「停留所の英語名を確認・直す」で確かめてください`);
   } catch { toast("英語名を自動で作れませんでした。「設定」の「停留所の英語名を確認・直す」から、もう一度作れます"); }
 }
@@ -457,7 +550,7 @@ const ACT = {
   importer: () => go("importer"),
   duty: () => go("duty"),
   start: (v, b) => {
-    conf.route = v; conf.reverse = !!b.dataset.rev; conf.duty = today();
+    conf.route = v; conf.pat = +b.dataset.pat; conf.duty = today();
     conf.recent = [v, ...conf.recent.filter(x => x !== v)].slice(0, 3);
     trip = newTrip(); lang = "both"; saveConf(); goHome();
   },
@@ -509,13 +602,22 @@ const ACT = {
   memoEdit: () => { trip.adult ??= 1; view.edit = !view.edit; render(true); },
   memo: (v, b) => { const k = b.dataset.k; trip[k] = Math.min(99, Math.max(0, trip[k] + +v)); render(true); },
   shot: () => go("shot"),
-  names: () => openNames(conf.route),
+  names: () => openNames(conf.route === "free" ? routes()[0].id : conf.route),
+  feeds: openFeeds,
+  feed: v => { conf.pref = document.getElementById("feedpref").value; saveConf(); useFeed(v); },
+  feedUpdate: () => useFeed(company().key),
+  free: () => { conf.route = "free"; conf.duty = today(); trip = newTrip(); lang = "both"; saveConf(); goHome(); },
+  lineAdd: () => addLine("").focus(),
+  lineOff: (_, b) => { b.textContent = b.parentNode.classList.toggle("off") ? "戻す" : "消す"; },
+  num: v => { const n = view.num || ""; view.num = v === "⌫" ? n.slice(0, -1) : (n + v).replace(/^0+/, "").slice(0, 3); render(true); $app.querySelector(`[data-act="num"][data-v="${v}"]`).focus({ preventScroll: true }); },
+  ticket: () => { trip.ticket = +view.num; const p = phrase("ticket"); go("result", { q: p.ja, text: `${trip.ticket}番`, from: p.id, next: trip.adult === null ? ["people"] : [] }); },
+  noTicket: () => { trip.ticket = 0; const p = phrase("ticket"); go("result", { q: p.ja, text: "整理券を持っていません", from: p.id, next: conf.route === "free" ? [] : ["board"] }); },
   noEdit: v => { view.noEdit = v; render(true); $app.querySelector(".noform input").focus(); },
   count: (v, b) => { const k = b.dataset.k; view.n[k] = Math.min(99, Math.max(0, view.n[k] + +v)); render(true); $app.querySelector(`[data-k="${k}"][data-v="${v}"]:not(:disabled)`)?.focus(); },
   people: () => {
     trip.adult = view.n.adult; trip.child = view.n.child;
     const p = phrase("people");
-    go("result", { q: p.ja, text: `大人${trip.adult}人・子ども${trip.child}人`, from: p.id, next: trip.board === null ? ["board"] : p.next });
+    go("result", { q: p.ja, text: `大人${trip.adult}人・子ども${trip.child}人`, from: p.id, next: trip.board === null && trip.ticket === null ? [conf.route === "free" ? "ticket" : "board"] : p.next });
   },
   stop: v => {
     const p = phrase(view.id), i = +v;
@@ -536,16 +638,14 @@ document.addEventListener("click", e => {
 document.addEventListener("toggle", e => { if (e.target.matches("details")) moreOpen = e.target.open; }, true);
 document.addEventListener("change", e => {
   const k = e.target.dataset.ch, v = e.target.value;
+  if (e.target.id === "feedpref") return feeds.length && showFeeds();
   if (e.target.dataset.name) e.target.value = fixKana(e.target.value);
   if (!k) return;
   if (k === "file") return readFile(e.target.files[0]);
   if (k === "company") { useCompany(v); conf.duty = ""; view.del = null; saveConf(); return render(true); }
   if (k === "nameRoute") return openNames(v);
   if (k === "shots") return readShots(e.target.files);
-  if (k === "paxRoute") { trip.route = v === conf.route ? null : v; trip.board = trip.alight = null; }
-  else {
-    conf[k] = !!v; saveConf();
-  }
+  conf[k] = !!v; saveConf();
   render(true);
 });
 document.addEventListener("submit", e => {
@@ -556,6 +656,7 @@ document.addEventListener("submit", e => {
   if (e.target.matches(".noform")) { conf.no[e.target.dataset.id] = f.no.normalize("NFKC").trim(); view.noEdit = null; saveConf(); render(true); }
 });
 document.addEventListener("input", e => {
+  if (e.target.id === "feedq") return feeds.length && showFeeds();
   if (e.target.id !== "find") return;
   const q = norm(e.target.value);
   let n = 0;

@@ -35,10 +35,6 @@ const YES_NO = [
   { ja: "はい", en: "Yes", zh: "是" },
   { ja: "いいえ", en: "No", zh: "不是" },
 ];
-const HAVE = [
-  { ja: "持っています", en: "Yes, I have it", zh: "有" },
-  { ja: "持っていません", en: "No, I don't", zh: "没有" },
-];
 
 // type: board/alight=停留所, people=人数, choice=選択式, tell=伝えるだけ
 // more: 「ほかの案内」にまとめる
@@ -57,8 +53,8 @@ const PHRASES = [
       { ja: "ICカード（Suicaなど）", en: "IC card (Suica, ICOCA…)", zh: "交通IC卡（Suica、ICOCA等）", next: ["ic"] },
       { ja: "クレジットカード・スマホ決済", en: "Credit card / phone payment", zh: "信用卡 / 手机支付", next: ["cardng"] },
       { ja: "乗車券・フリーパス", en: "Ticket or day pass", zh: "车票 / 一日券", next: ["showpass"] } ] },
-  { id: "ticket", group: "ask", type: "choice", label: "整理券は ありますか", next: ["board"],
-    ja: "整理券（乗車時に取る番号の紙）はありますか。", en: "Do you have a numbered ticket from when you got on?", zh: "您有上车时领取的号码券吗？", options: HAVE },
+  { id: "ticket", group: "ask", type: "ticket", label: "整理券は 何番ですか",
+    ja: "整理券（乗車時に取った紙）の番号は何番ですか。", en: "What number is on the ticket you took when you got on?", zh: "您上车时领取的号码券是几号？" },
   { id: "sick", group: "ask", type: "choice", label: "具合が 悪いですか",
     ja: "具合が悪いですか。", en: "Are you feeling unwell?", zh: "您身体不舒服吗？",
     options: [ ...YES_NO, { ja: "救急車を呼んでほしい", en: "Please call an ambulance", zh: "请叫救护车", urgent: true } ] },
@@ -96,8 +92,8 @@ const UI = {
   adult: { ja: "大人", en: "Adults", zh: "成人", noteEn: "12 and over", noteZh: "12岁以上" },
   child: { ja: "子ども", en: "Children", zh: "儿童", noteEn: "ages 6–11", noteZh: "6–11岁" },
   done: { en: "Done", zh: "确定" },
+  noTicket: { en: "I don't have a ticket", zh: "我没有号码券" },
   dontKnow: { ja: "わからない", en: "I don't know", zh: "不知道" },
-  route: { en: "Route", zh: "路线" },
   other: { en: "Speak or type", zh: "说话或打字" },
   ok: { ja: "わかりました", en: "OK, I understand", zh: "明白了" },
   notOk: { ja: "わかりません", en: "I don't understand", zh: "我不明白" },

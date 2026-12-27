@@ -92,6 +92,42 @@ function englishName(name, tokenize, isRoute) {
   return bad || JA.test(out) ? "" : out;
 }
 
+// ---------- 公開データの読みがなを使った英語名（辞書は不要） ----------
+const WORD_KANA = {
+  駅前: "えきまえ", 駅: "えき", 空港: "くうこう", 港: "こう", バスターミナル: "ばすたーみなる", 車庫: "しゃこ", 営業所: "えいぎょうしょ", 東口: "ひがしぐち", 西口: "にしぐち", 南口: "みなみぐち", 北口: "きたぐち", 入口: "いりぐち", 正門: "せいもん", 登山口: "とざんぐち",
+  県庁: "けんちょう", 市役所: "しやくしょ", 区役所: "くやくしょ", 町役場: "まちやくば|ちょうやくば", 村役場: "むらやくば", 役場: "やくば", 支所: "ししょ", 警察署: "けいさつしょ", 消防署: "しょうぼうしょ", 郵便局: "ゆうびんきょく", 公民館: "こうみんかん", 会館: "かいかん", ホール: "ほーる",
+  病院: "びょういん", 医療センター: "いりょうせんたー", 医院: "いいん", 大学病院: "だいがくびょういん", 大学: "だいがく", 高等学校: "こうとうがっこう", 高校: "こうこう", 中学校: "ちゅうがっこう", 小学校: "しょうがっこう", 幼稚園: "ようちえん", 保育園: "ほいくえん", 学校: "がっこう", 学園: "がくえん",
+  美術館: "びじゅつかん", 博物館: "はくぶつかん", 資料館: "しりょうかん", 記念館: "きねんかん", 図書館: "としょかん", 水族館: "すいぞくかん", 動物園: "どうぶつえん", 植物園: "しょくぶつえん", 体育館: "たいいくかん", 運動公園: "うんどうこうえん", プール: "ぷーる",
+  城跡: "じょうあと|じょうせき|しろあと", 城: "じょう", 公園: "こうえん", 広場: "ひろば", 展望台: "てんぼうだい", 灯台: "とうだい", 神社: "じんじゃ", 大社: "たいしゃ", 神宮: "じんぐう", 温泉: "おんせん", スキー場: "すきーじょう", キャンプ場: "きゃんぷじょう", 海水浴場: "かいすいよくじょう", 海岸: "かいがん", 高原: "こうげん", 滝: "たき|だき", 岬: "みさき", 道の駅: "みちのえき",
+  市場: "いちば|しじょう", 商店街: "しょうてんがい", ショッピングセンター: "しょっぴんぐせんたー", センター: "せんたー", ホテル: "ほてる", 工業団地: "こうぎょうだんち", 団地: "だんち", 住宅: "じゅうたく", 通り: "とおり|どおり", 交差点: "こうさてん", インター: "いんたー", トンネル: "とんねる",
+  県立: "けんりつ", 市立: "しりつ", 市民: "しみん", 町立: "ちょうりつ", 国立: "こくりつ", 県営: "けんえい", 市営: "しえい", 総合: "そうごう", 中央: "ちゅうおう", 線: "せん", 循環: "じゅんかん", 市内: "しない",
+};
+const toHira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+function englishFromKana(name, kana, isRoute) {
+  const words = isRoute ? { ...EN_WORDS, ...EN_ROUTE } : EN_WORDS, keys = Object.keys(WORD_KANA).filter(k => words[k]).sort((a, b) => b.length - a.length);
+  const split = s => s.normalize("NFKC").split(/[・/()\s]+/).filter(Boolean);
+  const N = split(name), K = split(toHira(kana));
+  const one = (n, k) => {
+    const tail = [], ends = n;
+    for (let hit = true; n && hit;) {
+      hit = false;
+      if (n.length > 1 && n.endsWith("前") && k.endsWith("まえ")) { n = n.slice(0, -1); k = k.slice(0, -2); hit = true; continue; }
+      const cho = /([一二三四五六七八九十]|\d+)丁目$/.exec(n);
+      if (cho) { tail.unshift(`${KANSUJI[cho[1]] || cho[1]}-chome`); n = n.slice(0, cho.index); k = k.replace(/(いっ|に|さん|よん|ご|ろく|なな|はっ|きゅう|じゅっ|じっ|\d+)?ちょうめ$/, ""); hit = true; continue; }
+      // 「宮城（みやぎ）」のように読みが合わないものは、地名の一部とみなして訳さない
+      const w = keys.find(w => n.endsWith(w) && WORD_KANA[w].split("|").some(y => k.endsWith(y)));
+      if (w) { const y = WORD_KANA[w].split("|").find(y => k.endsWith(y)); tail.unshift(words[w]); n = n.slice(0, -w.length); k = k.slice(0, -y.length); hit = true; if (n.length > 1 && n.endsWith("の") && k.endsWith("の")) { n = n.slice(0, -1); k = k.slice(0, -1); } }
+    }
+    if (tail.length && /^[おご]$/.test(n)) n = k = "";
+    if (!n) return tail.join(" ");
+    const head = /^[\x21-\x7e]+$/.test(n) ? n : cap(kanaToRomaji(k));
+    const kind = tail.length || ends.length < 2 ? "" : ends.endsWith("寺") && /[じら]$/.test(k) ? "Temple" : ends.endsWith("橋") && /[はば]し$/.test(k) ? "Bridge" : "";
+    return [head, ...tail, kind].filter(Boolean).join(" ");
+  };
+  const out = N.length === K.length ? N.map((n, i) => one(n, K[i])).join(" / ") : cap(kanaToRomaji(K.join("")));
+  return JA.test(out) ? "" : out;
+}
+
 // ---------- 読みの辞書（kuromoji）。初回だけ受信し、端末の中で動く ----------
 const DICT = "https://cdn.jsdelivr.net/npm/@patdx/kuromoji@1.0.4/";
 const DICT_SIZE = 17.8e6;
