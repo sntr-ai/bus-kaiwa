@@ -179,15 +179,19 @@ const VIEWS = {
     const p = view.parsed, bad = p?.errors.length;
     const list = a => `<ul>${a.slice(0, 20).map(x => `<li>${esc(x)}</li>`).join("")}${a.length > 20 ? `<li>ほか${a.length - 20}件</li>` : ""}</ul>`;
     return `<div class="crew">${crewBar("エクセルで入れる")}
-    ${p && !bad ? `<section class="trip"><h2>この内容で登録しますか</h2><p><strong>${p.routes.length}路線</strong></p>
-      <ul>${p.routes.map(r => `<li>${esc(routeName(r))}：${r.stops.length}停留所</li>`).join("")}</ul>
-      ${p.warns.length ? `<div><strong>確認してください</strong>${list(p.warns)}</div>` : ""}
-      ${p.routes.some(r => routes().some(x => sameRoute(x, r))) ? `<p><strong>同じ番号・路線名の登録済みの路線は、この内容に置き換えます。</strong></p>` : ""}
-      <button class="btn main wide" data-act="saveBook">この内容で登録する</button></section>` : ""}
-    ${bad ? `<section class="trip error"><h2>登録できませんでした</h2><p>次のところを直して、もう一度選んでください。</p>${list(p.errors)}</section>` : ""}
-    ${!p ? `<section class="trip"><h2>1. 表に書く</h2><p>何路線でも、1つのファイルにまとめて書けます。</p>
-      <a class="btn wide" href="template.xlsx" download="路線登録ひな形.xlsx">ひな形を受け取る</a></section>` : ""}
-    <section class="trip"><h2>${p ? "別のファイルを選ぶ" : "2. ファイルを選ぶ"}</h2>
+    ${p && !bad ? `<form id="bookform" class="stack"><p><strong>${p.routes.length}路線を見つけました。</strong>番号・路線名・停留所が正しいか確かめてください。</p>
+      ${p.routes.length > 3 ? `<div class="dirs"><button type="button" class="btn" data-act="pickAll" data-v="1">すべて選ぶ</button><button type="button" class="btn" data-act="pickAll">すべて外す</button></div>` : ""}
+      ${p.routes.map((r, i) => `<section class="trip book" data-i="${i}"><label class="pick"><input type="checkbox" name="on" checked><span>登録する</span></label>
+        <label>路線番号（必須）<input name="no" maxlength="8" autocomplete="off" value="${esc(r.no)}"></label>
+        <label>路線名（なくてもよい）<input name="ja" maxlength="40" autocomplete="off" value="${esc(r.ja)}"></label>
+        <p>${esc(r.stops[0].ja)} から ${esc(r.stops.at(-1).ja)}</p>
+        <details><summary>${r.stops.length}停留所</summary><ol>${r.stops.map(x => `<li>${esc(x.ja)}</li>`).join("")}</ol></details></section>`).join("")}
+      ${p.warns.length ? `<section class="trip"><h2>停留所ではないとみなした文字</h2>${list(p.warns)}</section>` : ""}
+      <button class="btn main wide">選んだ路線を登録する</button></form>` : ""}
+    ${bad ? `<section class="trip error"><h2>登録できませんでした</h2>${list(p.errors)}<p>表に、路線番号（または路線名）と停留所名があるか確かめてください。停留所の列をコピーして「コピペで入れる」に貼り付ける方法もあります。</p></section>` : ""}
+    ${!p ? `<section class="trip"><h2>会社の表をそのまま選べます</h2><p>路線番号・路線名・停留所の場所を自動で見分けます。停留所が縦に並ぶ表でも、横に並ぶ表でも、路線ごとにシートが分かれていても構いません。</p>
+      <p class="note">表がないときは、ひな形に書いて使えます。</p><a class="btn wide" href="template.xlsx" download="路線登録ひな形.xlsx">ひな形を受け取る</a></section>` : ""}
+    <section class="trip"><h2>${p ? "別のファイルを選ぶ" : "ファイルを選ぶ"}</h2>
       <label>Excelファイル（.xlsx）<input type="file" data-ch="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
       <p class="note">ファイルはこの端末の中だけで読み取り、外部には送信しません。</p></section>
     </div>`;
@@ -563,6 +567,25 @@ function saveRoute(f) {
   else { old ? go("routes") : toDuty(); toast(`「${name}」を登録しました`); }
 }
 
+// エクセルから見つけた路線のうち、選ばれたものを登録する
+function saveBook(form) {
+  const add = [];
+  for (const d of form.querySelectorAll(".book")) {
+    const el = n => d.querySelector(`[name=${n}]`);
+    if (!el("on").checked) continue;
+    const r = { no: el("no").value.normalize("NFKC").trim(), ja: el("ja").value.trim() };
+    const stop = msg => { el("no").focus(); toast(msg); };
+    if (!r.no) return stop("路線番号を入れてください。登録しない路線は「登録する」を外してください");
+    if (add.some(x => sameRoute(x, r))) return stop(`「${routeName(r)}」が2つあります。番号か路線名を変えてください`);
+    add.push({ ...r, stops: view.parsed.routes[d.dataset.i].stops.map(s => resolveStop(s)) });
+  }
+  if (!add.length) return toast("登録する路線を選んでください");
+  const again = add.filter(r => routes().some(x => sameRoute(x, r)));
+  if (again.length && view.again !== again.map(routeName).join()) { view.again = again.map(routeName).join(); return toast(`「${routeName(again[0])}」${again.length > 1 ? `など${again.length}路線` : ""}は登録済みです。置き換えるときは、もう一度押してください`); }
+  if (!putRoutes(add)) return;
+  toDuty(); toast(`${add.length}路線を登録しました。${add.some(unsure) ? "英語表記を確かめてください" : "乗務する路線を選んでください"}`);
+}
+
 // ---------- 保存用URL ----------
 // 路線をURLの # より後ろに圧縮して入れる。この部分はサーバーに送られない
 const pump = async (bytes, stream, max = Infinity) => {
@@ -674,11 +697,7 @@ const ACT = {
     trip = newTrip(); lang = "both"; saveConf(); goHome();
   },
   endDuty: () => { conf.duty = ""; trip = newTrip(); lang = "both"; saveConf(); goHome(); },
-  saveBook: () => {
-    const add = view.parsed.routes.map(r => ({ ...r, stops: r.stops.map(s => resolveStop(s)) }));
-    if (!putRoutes(add)) return;
-    toDuty(); toast(add.some(unsure) ? "登録しました。乗務する路線から、英語表記を確かめてください" : "登録しました。乗務する路線を選んでください");
-  },
+  pickAll: v => { for (const c of document.querySelectorAll("#bookform [name=on]")) c.checked = !!v; },
   routes: () => go("routes"),
   delRoute: v => {
     if (view.del !== v) { view.del = v; return render(true); }
@@ -754,7 +773,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]");
   if (b && !b.disabled) ACT[b.dataset.act](b.dataset.v, b);
 });
-document.addEventListener("toggle", e => { if (e.target.matches("details")) moreOpen = e.target.open; }, true);
+document.addEventListener("toggle", e => { if (e.target.matches("details") && view.name === "home") moreOpen = e.target.open; }, true);
 document.addEventListener("change", e => {
   const k = e.target.dataset.ch, v = e.target.value;
   if (!k) return;
@@ -768,6 +787,7 @@ document.addEventListener("submit", e => {
   const f = Object.fromEntries(new FormData(e.target));
   if (e.target.id === "nameform") return saveNames(e.target);
   if (e.target.id === "addform") return saveRoute(f);
+  if (e.target.id === "bookform") return saveBook(e.target);
 });
 document.addEventListener("input", e => {
   const stop = e.target.name === "yomi" && e.target.closest("[data-stop]");
