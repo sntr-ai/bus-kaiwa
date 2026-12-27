@@ -98,7 +98,7 @@ function parseBook(book) {
     company.routes.push(r);
   }
   if (!routes.size && !errors.length) errors.push("「路線」シートに路線がありません。");
-  if (noEn) warns.push(`英語名が空欄のものが${noEn}件あります。日本語のまま表示します。`);
+  if (noEn) warns.push(`英語名が空欄のものが${noEn}件あります。登録したあとに自動で作ります（通信が必要です）。`);
   if (noZh) warns.push(`中国語名が空欄のものが${noZh}件あります。日本語のまま表示します。`);
   return { company, errors, warns };
 }

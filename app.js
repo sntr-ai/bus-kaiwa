@@ -124,6 +124,7 @@ const VIEWS = {
     <label>バス会社<select data-ch="company">${companies().map(x => `<option value="${esc(x.id)}" ${x === c ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
     ${c === SAMPLE ? "" : `<button class="btn wide" data-act="delCompany">${view.del ? "本当に削除する" : "この会社をこのスマホから削除"}</button>`}
     <button class="btn wide" data-act="importer">${c === SAMPLE ? "Excelで全路線を読み込む" : "Excelで全路線を入れ替える"}</button>
+    ${c === SAMPLE ? "" : `<button class="btn wide" data-act="names">停留所の英語名を確認・直す</button>`}
     <label>Suica・ICOCAなどのICカード<select data-ch="ic"><option value="">使えない</option><option value="1" ${conf.ic ? "selected" : ""}>使える</option></select></label>
     <button class="btn main wide" data-act="home">これで決定</button></div>`; },
 
@@ -149,6 +150,19 @@ const VIEWS = {
       <a class="btn wide" href="template.xlsx" download="路線登録ひな形.xlsx">Excelのひな形を受け取る</a></section>` : ""}</div>`;
   },
 
+  // 英語名の確認。空欄は自動で作った名前で埋め、乗務員が直せる
+  names: () => {
+    const r = routes().find(x => x.id === view.rid), seen = new Set();
+    const row = (o, k) => `<label class="name"><span>${esc(o.ja)}</span><input data-name="${esc(k)}" value="${esc(noEn(o) ? "" : o.en)}" lang="en" maxlength="80" autocomplete="off" autocapitalize="words"></label>`;
+    return `<div class="crew">${crewBar("お客様に見せる英語名")}
+    <p>駅や城などは英語に訳し、地名は読みをローマ字にしています。<strong>読み方の間違いがないか確かめてください。</strong>ひらがなで入れるとローマ字に変わります。</p>
+    ${view.first ? "" : `<label>路線<select data-ch="nameRoute">${routes().map(x => `<option value="${esc(x.id)}" ${x === r ? "selected" : ""}>${esc(routeName(x))}</option>`).join("")}</select></label>`}
+    <p id="namestat" role="status"></p>
+    <form class="trip" id="nameform"><h2>路線名</h2>${row(r, "@route")}<h2>停留所</h2>${r.stops.filter(s => !seen.has(s.ja) && seen.add(s.ja)).map(s => row(s, s.ja)).join("")}
+      <button class="btn main wide">この英語名で決定</button></form>
+    <p class="note">バス会社の公式の英語名ではありません。公式の表記がわかるときは、そちらに直してください。</p></div>`;
+  },
+
   // 路線図などのスクショから停留所名を読み取り、1路線ずつ足す
   shot: () => `<div class="crew">${crewBar("スクショから路線を入れる")}
     <section class="trip"><h2>1. スクショを選ぶ</h2><p>停留所名が並んだ画面を撮ったものを選んでください。何枚でも選べます。</p>
@@ -160,7 +174,7 @@ const VIEWS = {
       <label>路線番号（なければ空欄）<input name="no" maxlength="8" autocomplete="off"></label>
       <label>路線名<input name="ja" required maxlength="40" autocomplete="off"></label>
       <label>停留所（1行に1つ、始発から順に）<textarea name="stops" id="stops" required rows="10"></textarea></label>
-      <p class="note">読み取りには間違いがあります。必ず元の画面と見比べてください。「市役所前 / City Hall / 市政府前」のように書くと、英語・中国語でも表示します。</p>
+      <p class="note">読み取りには間違いがあります。必ず元の画面と見比べてください。英語名は次の画面で自動で作ります。</p>
       <button class="btn main wide">この路線を登録する</button></form>
     <div class="stack">${(view.urls || []).map(u => `<img src="${u}" alt="選んだスクショ" class="shot">`).join("")}</div></div>`,
 
@@ -388,9 +402,48 @@ function saveShot(f) {
   if (!storeCompanies([...imported.filter(x => x !== old), c])) return;
   delete conf.no[id];
   if (conf.company !== name) useCompany(name);
-  conf.duty = ""; trip = newTrip(); saveConf(); goHome(); toast(`「${ja}」を登録しました`);
+  conf.duty = ""; trip = newTrip(); saveConf(); openNames(id, true); toast(`「${ja}」を登録しました。英語名を確かめてください`);
 }
 const savedAt = () => new Date().toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric" });
+
+// ---------- 英語名 ----------
+const noEn = o => !o.en || (o.en === o.ja && JA.test(o.ja));
+function openNames(rid, first) {
+  go("names", { rid, first });
+  const mine = view, r = routes().find(x => x.id === rid);
+  if (![r, ...r.stops].some(noEn)) return;
+  const status = t => { if (view === mine) document.getElementById("namestat").textContent = t; };
+  status("英語名を作っています。");
+  onDict = n => status(`読みの辞書を受信しています（${n}%）。初回だけ約18MBを受信するので、Wi-Fiをおすすめします。`);
+  loadTokenizer().then(tk => {
+    if (view !== mine) return;
+    let left = 0;
+    for (const i of document.querySelectorAll("[data-name]")) {
+      if (!i.value) i.value = englishName(i.dataset.name === "@route" ? r.ja : i.dataset.name, tk, i.dataset.name === "@route");
+      if (!i.value) left++;
+    }
+    status(left ? `${left}件は読み方がわかりませんでした。空欄に入れてください。` : "英語名を作りました。確かめてください。");
+  }).catch(() => status("英語名を自動で作れませんでした。電波のよいところで開き直すか、下の欄に入れてください。"));
+}
+function saveNames(form) {
+  const v = Object.fromEntries([...form.querySelectorAll("[data-name]")].map(i => [i.dataset.name, fixKana(i.value.trim())]));
+  const c = { ...company() };
+  c.routes = c.routes.map(r => r.id !== view.rid ? r : { ...r, en: v["@route"] || r.ja, stops: r.stops.map(s => ({ ...s, en: v[s.ja] || s.ja })) });
+  if (!storeCompanies(imported.map(x => x.id === c.id ? c : x))) return;
+  goHome(); toast("英語名を保存しました");
+}
+// Excelで入れた路線の空欄をまとめて埋める
+async function fillNames(id) {
+  if (!imported.find(c => c.id === id)?.routes.some(r => [r, ...r.stops].some(noEn))) return;
+  toast("読み込みました。空欄の英語名を作っています。初回は約18MBを受信します");
+  try {
+    const tk = await loadTokenizer(), memo = {};
+    let n = 0;
+    const en = (o, isRoute) => { if (!noEn(o)) return o; const e = memo[(isRoute ? "@" : "") + o.ja] ??= englishName(o.ja, tk, isRoute); if (e) n++; return { ...o, en: e || o.ja }; };
+    const list = imported.map(c => c.id !== id ? c : { ...c, routes: c.routes.map(r => ({ ...en(r, true), stops: r.stops.map(s => en(s)) })) });
+    if (storeCompanies(list)) toast(`英語名を${n}件作りました。「設定」の「停留所の英語名を確認・直す」で確かめてください`);
+  } catch { toast("英語名を自動で作れませんでした。「設定」の「停留所の英語名を確認・直す」から、もう一度作れます"); }
+}
 
 // ---------- 操作 ----------
 const ACT = {
@@ -414,7 +467,7 @@ const ACT = {
     if (!storeCompanies([...imported.filter(x => x.id !== c.id), c])) return;
     for (const r of c.routes) if (r.no) delete conf.no[r.id]; // 前に手で入れた番号より新しい表を優先
     useCompany(c.id); conf.duty = ""; saveConf();
-    goHome(); toast("読み込みました。乗務する路線を選んでください");
+    goHome(); toast("読み込みました。乗務する路線を選んでください"); fillNames(c.id);
   },
   delCompany: () => {
     if (!view.del) { view.del = true; return render(true); }
@@ -456,6 +509,7 @@ const ACT = {
   memoEdit: () => { trip.adult ??= 1; view.edit = !view.edit; render(true); },
   memo: (v, b) => { const k = b.dataset.k; trip[k] = Math.min(99, Math.max(0, trip[k] + +v)); render(true); },
   shot: () => go("shot"),
+  names: () => openNames(conf.route),
   noEdit: v => { view.noEdit = v; render(true); $app.querySelector(".noform input").focus(); },
   count: (v, b) => { const k = b.dataset.k; view.n[k] = Math.min(99, Math.max(0, view.n[k] + +v)); render(true); $app.querySelector(`[data-k="${k}"][data-v="${v}"]:not(:disabled)`)?.focus(); },
   people: () => {
@@ -482,9 +536,11 @@ document.addEventListener("click", e => {
 document.addEventListener("toggle", e => { if (e.target.matches("details")) moreOpen = e.target.open; }, true);
 document.addEventListener("change", e => {
   const k = e.target.dataset.ch, v = e.target.value;
+  if (e.target.dataset.name) e.target.value = fixKana(e.target.value);
   if (!k) return;
   if (k === "file") return readFile(e.target.files[0]);
   if (k === "company") { useCompany(v); conf.duty = ""; view.del = null; saveConf(); return render(true); }
+  if (k === "nameRoute") return openNames(v);
   if (k === "shots") return readShots(e.target.files);
   if (k === "paxRoute") { trip.route = v === conf.route ? null : v; trip.board = trip.alight = null; }
   else {
@@ -495,6 +551,7 @@ document.addEventListener("change", e => {
 document.addEventListener("submit", e => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
+  if (e.target.id === "nameform") return saveNames(e.target);
   if (e.target.id === "shotform") return saveShot(f);
   if (e.target.matches(".noform")) { conf.no[e.target.dataset.id] = f.no.normalize("NFKC").trim(); view.noEdit = null; saveConf(); render(true); }
 });
