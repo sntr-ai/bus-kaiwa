@@ -4,7 +4,7 @@ const LANGS = { en: { tag: "en", voice: "en-US", tr: "en", g: "en", name: "Engli
                 zh: { tag: "zh-Hans", voice: "zh-CN", tr: "zh", g: "zh-CN", name: "中文" } };
 
 // ---------- 状態 ----------
-let conf = { route: "free", pat: 0, ic: false, fav: [], duty: "", recent: [] };
+let conf = { route: "free", pat: 0, ic: false, card: false, fav: [], duty: "", recent: [] };
 try { conf = { ...conf, ...JSON.parse(localStorage.getItem("bus-kaiwa") || "{}") }; } catch {}
 // 登録した路線。{ routes, savedAt }
 let data = { routes: [], savedAt: "" };
@@ -54,7 +54,8 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const unsure = r => stopList(r).filter(s => !s.ok).length; // 英語表記をまだ確かめていない停留所の数
 const phrase = id => {
   const p = PHRASES.find(x => x.id === id);
-  return p.accepted && conf.ic ? { ...p, ...p.accepted, next: [] } : p;
+  if (p.accepted && conf[p.setting]) return { ...p, ...p.accepted, next: [] };
+  return p.withCard && conf.card ? { ...p, ...p.withCard } : p;
 };
 const yen = n => Number(n).toLocaleString("ja-JP");
 const tr = o => `<span class="two">${langs().map(l => `<span lang="${LANGS[l].tag}">${esc(o[l])}</span>`).join("")}</span>`;
@@ -147,6 +148,7 @@ const VIEWS = {
   setup: () => `<div class="crew">${crewBar("設定")}
     <button class="btn wide" data-act="routes">登録した路線の一覧</button>
     <label>Suica・ICOCAなどのICカード<select data-ch="ic"><option value="">使えない</option><option value="1" ${conf.ic ? "selected" : ""}>使える</option></select></label>
+    <label>クレジットカード<select data-ch="card"><option value="">使えない</option><option value="1" ${conf.card ? "selected" : ""}>使える</option></select></label>
     <button class="btn main wide" data-act="home">これで決定</button></div>`,
 
   // 登録した路線の一覧。1路線ずつ編集・削除できる
@@ -284,7 +286,7 @@ const VIEWS = {
     const who = trip.adult === null ? "" : ["adult", "child"].filter(k => trip[k]).map(k => `${inline(UI[k])} ${trip[k]}`).join("　");
     return pax(UI.total, `<div class="yen">¥${yen(calc(view.expr))}</div>
       ${who ? `<div class="break">${who}</div>` : ""}${/[×＋]\d/.test(view.expr) ? `<div class="break">${showExpr(view.expr.replace(/[×＋]$/, ""))}</div>` : ""}
-      <div class="break"><strong>${tr(conf.ic ? UI.cashIc : UI.cash)}</strong></div>
+      <div class="break"><strong>${tr(conf.ic && conf.card ? UI.cashBoth : conf.ic ? UI.cashIc : conf.card ? UI.cashCard : UI.cash)}</strong></div>
       <button class="btn wide" data-act="padBack" lang="ja">金額を直す</button>${ackBtns()}`);
   },
 
