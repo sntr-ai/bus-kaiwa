@@ -141,7 +141,7 @@ const VIEWS = {
     ${onDuty() ? `<button class="btn wide" data-act="endDuty">今日の乗務を終える</button>` : ""}
     ${rs.length ? `<button class="btn wide" data-act="routes">登録した路線の一覧・追加</button><button class="btn wide" data-act="free">路線を選ばずに始める</button>` : `<button class="btn wide" data-act="routes">保存用URLから路線を戻す</button>`}
     <button class="btn wide" data-act="setup">設定</button>
-    <p class="note">${data.savedAt ? `路線データ：${esc(data.savedAt)}に登録<br>` : ""}個人が作った試作版です。バス会社の公式アプリではありません。</p></div>`;
+    <p class="note">${data.savedAt ? `路線データ：${esc(data.savedAt)}に登録（自動で保存しています）<br>` : ""}個人が作った試作版です。バス会社の公式アプリではありません。</p></div>`;
   },
 
   setup: () => `<div class="crew">${crewBar("設定")}
@@ -153,12 +153,12 @@ const VIEWS = {
   routes: () => {
     const rs = routes();
     return `<div class="crew">${crewBar(rs.length ? `登録した路線（${rs.length}）` : "登録した路線")}
-    ${rs.length ? `<ul class="routes">${rs.map(r => `<li class="trip"><h2>${routeHead(r) || "（番号なし）"}</h2>
+    ${rs.length ? `<p><strong>自動で保存しています。</strong>次に開いたときも、そのまま使えます。</p><ul class="routes">${rs.map(r => `<li class="trip"><h2>${routeHead(r) || "（番号なし）"}</h2>
       <p>${esc(r.stops[0].ja)} から ${esc(r.stops.at(-1).ja)}（${r.stops.length}停留所）</p>
       ${unsure(r) ? `<button class="btn wide check" data-act="names" data-v="${esc(r.id)}">英語表記を確かめる（残り${unsure(r)}）</button>` : `<button class="btn wide" data-act="names" data-v="${esc(r.id)}">英語表記を直す</button>`}
       <div class="dirs"><button class="btn" data-act="edit" data-v="${esc(r.id)}">編集</button><button class="btn ${view.del === r.id ? "danger" : ""}" data-act="delRoute" data-v="${esc(r.id)}">${view.del === r.id ? "本当に削除" : "削除"}</button></div></li>`).join("")}</ul>` : "<p>まだ登録していません。</p>"}
     <section class="trip"><h2>路線を足す</h2>${WAYS}</section>
-    ${rs.length ? `<section class="trip"><h2>保存用URLを作る</h2><p>登録した路線は、このスマホに保存されます。ブラウザの履歴やデータを消したり、機種を変えたりすると、なくなります。保存用URLをメモなどに残しておけば、開くだけで元に戻せます。</p>
+    ${rs.length ? `<section class="trip"><h2>機種を変えるとき</h2><p>保存用URLを作り、新しいスマホで開くと、同じ路線を使えます。控えとしてメモに残しておくこともできます。</p>
       <button class="btn wide" data-act="makeLink">保存用URLを作ってコピー</button>
       <div id="link" class="stack" hidden><label>保存用URL<textarea id="linkurl" rows="3" readonly></textarea></label><p class="note" id="linknote"></p></div></section>` : ""}
     <section class="trip"><h2>保存用URLから戻す</h2><label>保存用URL<textarea id="linkin" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
@@ -313,7 +313,7 @@ function go(name, props = {}) {
   render();
 }
 // 端末の「戻る」でもアプリを閉じず一覧へ戻す
-addEventListener("popstate", () => go(root()));
+addEventListener("popstate", () => { go(root()); setAddr(); });
 const goHome = () => history.state?.sub ? history.back() : go(root());
 
 let toastT;
@@ -394,6 +394,7 @@ function storeData(d) {
   catch { toast("端末の空き容量が足りず、登録できませんでした"); return false; }
   data = d;
   navigator.storage?.persist?.().catch(() => {}); // 空き容量が減っても消されにくくする
+  keepAddr();
   return true;
 }
 // 路線が変わったら、乗務する路線を選び直す
@@ -604,11 +605,23 @@ async function openLink(text) {
   if (list.every(r => routes().some(x => plain(x) === plain(r)))) return toast("このURLの路線は、すべて登録済みです");
   go("restore", { list });
 }
-function readHash() {
-  if (!location.hash.startsWith("#r=")) return;
+// 開いているページのアドレスにも、いまの路線を入れておく（#a=）。ホーム画面やブックマークに追加すると、
+// ブラウザとは別の保存場所で開かれたり、保存データが消えたりしても、そこから自動で元に戻せる
+let addr = null;
+const setAddr = () => { if (addr !== null && location.hash !== addr) history.replaceState(history.state, "", location.pathname + location.search + addr); };
+async function keepAddr() {
+  const now = data, code = now.routes.length ? await packRoutes(now.routes).catch(() => "") : "";
+  if (now !== data) return; // 待つ間に路線が変わった
+  addr = code && code.length < 30000 ? "#a=" + code : "";
+  setAddr();
+}
+async function readHash() {
   const h = location.hash;
-  history.replaceState(history.state, "", location.pathname + location.search);
-  openLink(h);
+  if (h.startsWith("#a=") && !routes().length && !data.savedAt) { // この端末に保存データがないときだけ戻す
+    try { if (putRoutes(await unpackRoutes(h.slice(3)))) { render(); toast("登録した路線を元に戻しました"); } } catch {}
+  }
+  await keepAddr();
+  if (h.startsWith("#r=")) openLink(h);
 }
 addEventListener("hashchange", readHash);
 const savedAt = () => new Date().toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric" });
@@ -674,7 +687,7 @@ const ACT = {
     view.del = null; render(true); toast("路線を削除しました");
   },
   makeLink, readLink: () => openLink(document.getElementById("linkin").value),
-  saveLink: () => { if (putRoutes(view.list)) { toDuty(); toast("登録しました。このスマホに保存されます"); } },
+  saveLink: () => { if (putRoutes(view.list)) { toDuty(); toast("登録しました"); } },
   show: v => go("show", { id: v }),
   crewTalk: () => go("crewTalk"),
   talk: () => go("talk", { from: view.id }),
