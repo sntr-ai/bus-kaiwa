@@ -156,3 +156,12 @@ function parseBook(book) {
   if (noZh) warns.push(`中国語名が空欄のものが${noZh}件あります。日本語のまま表示します。`);
   return { company, errors, warns };
 }
+
+async function loadBook(file) {
+  try {
+    if (file.size > 10e6) throw new Error("ファイルが大きすぎます（10MBまで）。");
+    return parseBook(await readXlsx(await file.arrayBuffer()));
+  } catch (e) {
+    return { errors: [/[ぁ-ん]/.test(e.message) ? e.message : "ファイルを読み取れませんでした。Excelで開いて保存し直してから、もう一度選んでください。"], warns: [] };
+  }
+}
