@@ -84,12 +84,10 @@ label { display: grid; gap: 6px; font-weight: 700; }
 .stop { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
 .stop strong { font-size: 1.15rem; }
 .check { border-color: var(--amber); background: #fff4cf; }
-#shots { max-height: 45vh; overflow: auto; }
 .line.off input { text-decoration: line-through; color: var(--sub); background: var(--ground); border-color: var(--line); }
 .num { display: block; text-align: center; font-size: 3.4rem; line-height: 1.2; font-weight: 700; border-bottom: 3px solid var(--green); }
 .pad3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .pad3 .btn { font-size: 1.7rem; min-height: 64px; border-color: var(--green); }
-.shot { width: 100%; border: 1px solid var(--line); }
 .amount { font-size: 2.6rem; font-weight: 700; text-align: right; background: var(--card); border-radius: 10px; padding: 8px 18px; line-height: 1.25; font-variant-numeric: tabular-nums; }
 
 /* ---- お客様の画面 ---- */

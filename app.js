@@ -9,7 +9,7 @@ try { conf = { ...conf, ...JSON.parse(localStorage.getItem("bus-kaiwa") || "{}")
 // 登録した路線。{ routes, savedAt }
 let data = { routes: [], savedAt: "" };
 try { data = JSON.parse(localStorage.getItem("bus-kaiwa-routes")) || moveOld(); } catch {}
-// 会社を選べた頃の保存データからは、Excelやスクショで入れた路線だけを引き継ぐ
+// 会社を選べた頃の保存データからは、自分で入れた路線だけを引き継ぐ
 function moveOld() {
   const old = JSON.parse(localStorage.getItem("bus-kaiwa-companies") || "[]").filter(c => !c.name.includes("記入例"));
   const d = { routes: old.flatMap(c => c.routes.filter(r => r.stops)), savedAt: old.find(c => c.id === conf.company)?.savedAt || "" };
@@ -117,7 +117,7 @@ const otherBtn = () => `<button class="opt plain" data-act="talk">${tr(UI.other)
 const ackBtns = () => `<button class="opt go" data-act="ack" data-v="ok">${tr(UI.ok)}</button>
   <button class="opt plain" data-act="ack" data-v="notOk">${tr(UI.notOk)}</button>${otherBtn()}`;
 
-const WAYS = `<button class="btn wide" data-act="add" data-v="paste">コピペで入れる</button><button class="btn wide" data-act="add" data-v="shot">スクショで入れる</button><button class="btn wide" data-act="importer">エクセルで入れる</button>`;
+const WAYS = `<button class="btn wide" data-act="add">コピペで入れる</button><button class="btn wide" data-act="importer">エクセルで入れる</button>`;
 
 // ---------- 画面 ----------
 const VIEWS = {
@@ -227,22 +227,18 @@ const VIEWS = {
       <button class="btn main wide">${left.length ? "よみは正しい・決定" : "決定"}</button></form></div>`;
   },
 
-  // コピペ・スクショでの登録と、登録した路線の修正
+  // コピペでの登録と、登録した路線の修正
   add: () => {
-    const r = view.edit && routes().find(x => x.id === view.edit), m = view.mode;
-    return `<div class="crew">${crewBar(r ? "路線を編集" : m === "paste" ? "コピペで入れる" : "スクショで入れる")}
-    ${r ? "" : m === "paste" ? `<section class="trip"><h2>1. 停留所の一覧を貼り付ける</h2>
+    const r = view.edit && routes().find(x => x.id === view.edit);
+    return `<div class="crew">${crewBar(r ? "路線を編集" : "コピペで入れる")}
+    ${r ? "" : `<section class="trip"><h2>1. 停留所の一覧を貼り付ける</h2>
       <p><strong>改行するごとに、次の停留所になります。</strong>始発から順に並べてください。AIが出した一覧も、そのまま貼り付けられます。</p>
       <label>停留所の一覧<textarea id="paste" rows="8" placeholder="中央駅&#10;市役所前&#10;桜町一丁目"></textarea></label>
       <button class="btn main wide" data-act="paste">下の一覧に入れる</button>
       <details><summary>AIに一覧を作ってもらう</summary><div class="stack"><p>下のボタンで頼み方の文を写し、AIに貼り付けて、会社名と路線を書き足してください。公式サイトの時刻表や路線図も一緒に渡すと、間違いが減ります。</p>
-      <button class="btn wide" data-act="copyAsk">AIへの頼み方を写す</button></div></details></section>`
-    : `<section class="trip"><h2>1. スクショを選ぶ</h2><div class="caution"><strong>停留所名の部分だけに切り取って</strong>から選んでください。時計・ボタン・広告なども文字として取り込まれます。</div>
-      <label>スクショ・写真<input type="file" data-ch="shots" accept="image/*" multiple></label>
-      <p id="ocr" role="status">${esc(view.status || "")}</p><div class="stack" id="shots"></div>
-      <p class="note">画像はこの端末の中だけで読み取り、外部には送信しません。初回は読み取り用の部品を受信するため、時間がかかります。</p></section>`}
+      <button class="btn wide" data-act="copyAsk">AIへの頼み方を写す</button></div></details></section>`}
     <form class="trip" id="addform"><h2>${r ? "" : "2. "}停留所を確かめる</h2>
-      <div class="caution"><strong>実際の停留所と見比べてください。</strong>AIの一覧やスクショの読み取りには、抜け・余分・字の間違いがあります。略称は正式な名前に直してください。</div>
+      <div class="caution"><strong>実際の停留所と見比べてください。</strong>AIの一覧には、抜け・余分・字の間違いがあります。略称は正式な名前に直してください。</div>
       <div id="lines" class="stack"></div><button type="button" class="btn wide" data-act="lineAdd">停留所を1つ足す</button>
       <label>路線番号（必須）<input name="no" required maxlength="8" autocomplete="off" value="${esc(r?.no || "")}"></label>
       <label>路線名（なくてもよい）<input name="ja" maxlength="40" autocomplete="off" value="${esc(r?.ja || "")}"></label>
@@ -428,38 +424,6 @@ async function readFile(file) {
   if (view === mine) go("importer", { parsed });
 }
 
-// スクショからの登録
-const OCR = { src: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", integrity: "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" };
-const loadOcr = () => self.Tesseract ? Promise.resolve() : new Promise((ok, no) => {
-  const t = Object.assign(document.createElement("script"), { ...OCR, crossOrigin: "anonymous", onload: ok, onerror: () => { t.remove(); no(new Error("load")); } });
-  document.head.append(t);
-});
-// 読み取りの本体。計算部分を先につなぎ、言語データの受信先も検査済みのものに差し替えて、本体が検査なしで受信しに行かないようにする
-const SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
-let ocrParts = null;
-const ocrWorker = async () => {
-  await loadOcr();
-  const [core, main, jpn] = await (ocrParts ??= Promise.all([
-    `tesseract.js-core@5.1.1/tesseract-core-${WebAssembly.validate(new Uint8Array(SIMD)) ? "simd-" : ""}lstm.wasm.js`, "tesseract.js@5.1.1/dist/worker.min.js", "@tesseract.js-data/jpn@1.0.0/4.0.0_best_int/jpn.traineddata.gz",
-  ].map(n => getPart(n))).catch(e => { ocrParts = null; throw e; }));
-  const data = JSON.stringify(URL.createObjectURL(new Blob([jpn])));
-  const url = scriptUrl(`{ const get = self.fetch; self.fetch = (u, o) => String(u).includes(".traineddata") ? get(${data}) : get(u, o); }\n`, core, "\n;", main);
-  return Tesseract.createWorker("jpn", 1, { workerPath: url, workerBlobURL: false, cacheMethod: "none" });
-};
-// 小さい文字も読めるように拡大し、白黒にする
-async function forOcr(file) {
-  const img = await createImageBitmap(file), k = Math.min(3, Math.max(1, 2000 / img.width), 6000 / img.height);
-  const c = Object.assign(document.createElement("canvas"), { width: img.width * k, height: img.height * k }), g = c.getContext("2d");
-  g.filter = "grayscale(1)"; g.drawImage(img, 0, 0, c.width, c.height);
-  return c;
-}
-// 読み取った文字から、時刻・番号・記号を除いて停留所名らしい行だけ残す
-const stopLines = text => text.split("\n").map(l => l.normalize("NFKC")
-    .replace(/(?<=[^\x00-\x7f]) +(?=[^\x00-\x7f])/g, "").replace(/\d{1,2}[::]\d{2}/g, " ")
-    .replace(/^(?:[^\p{L}\p{N}]+|\d+(?=[\s.):])|[A-Za-z](?=\s))+/u, "").replace(/^[\x21-\x7e]{1,3} +(?=[^\x00-\x7f])/, "").replace(/[^\p{L}\p{N})]+$/u, "").trim())
-  .filter(l => /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]{2}|^[\p{sc=Han}]/u.test(l) && l.length <= 30);
-// 乗換案内や時刻表の画面によくある、停留所名ではない言葉
-const NOT_STOP = /時刻|検索|乗換|乗り換え|運賃|料金|所要|\d+円|\d+分|約\d|ルート|地図|閉じる|戻る|設定|共有|広告|お気に入り|現在|遅れ|定刻|到着|出発|予定|平日|土曜|日曜|祝日|休日|始発|終電|終バス|終点|備考|のりば|番線|詳細|表示|ログイン|メニュー|アプリ|ホーム$|お知らせ|停留所|バス停|行き$|方面|発$|着$|徒歩|経由|保存|登録|更新|線$|Copyright/;
 const TIME = /^\d{1,2}[::]\d{2}$/, KANA = /^[ぁ-ゖァ-ヺー・\s]+$/, LATIN = /^[A-Za-zÀ-ž0-9][\x20-\x7eÀ-ž・’]*$/;
 // 停留所名に付いたのりばの記号（-A、[東口9]、(③市場前)、(A-駅方面) など）を外す
 function cleanStop(name) {
@@ -555,27 +519,6 @@ function addLine(text, off, from = {}, after) {
   Object.assign(d.dataset, { ja: text, yomi: from.yomi || "", en: from.en || "" });
   after ? after.after(d) : document.getElementById("lines").append(d);
   return d.querySelector("input");
-}
-async function readShots(files) {
-  if (!files.length) return;
-  const mine = view;
-  let got = 0;
-  const status = t => { mine.status = t; if (view === mine) document.getElementById("ocr").textContent = t; };
-  document.getElementById("shots").replaceChildren(...[...files].map(f => Object.assign(new Image(), { src: URL.createObjectURL(f), alt: "選んだスクショ", className: "shot" })));
-  let worker;
-  try {
-    status("読み取りの準備をしています");
-    worker = await ocrWorker();
-    let n = 0;
-    for (const f of files) {
-      status(`読み取っています（${++n}/${files.length}枚）`);
-      const { data } = await worker.recognize(await forOcr(f));
-      if (view !== mine) return;
-      for (const l of stopLines(data.text)) { addLine(cleanStop(l), NOT_STOP.test(cleanStop(l))); got++; }
-    }
-    status(got ? "読み取りました。下の一覧で、停留所でないものを消し、間違いを直してください。" : "停留所名を読み取れませんでした。下の欄に入力してください。");
-  } catch { status("読み取れませんでした。電波のよいところでもう一度選ぶか、下の欄に入力してください。"); }
-  finally { worker?.terminate(); }
 }
 // 停留所名に、わかっている英語表記を付ける。前に確かめたものなら確認済みとする
 function resolveStop({ ja, yomi = "", en = "", zh = "" }, own = []) {
@@ -801,7 +744,7 @@ const ACT = {
   times: v => { view.expr += "×" + v; view.closed = true; render(true); },
   memoEdit: () => { trip.adult ??= 1; view.edit = !view.edit; render(true); },
   memo: (v, b) => { const k = b.dataset.k; trip[k] = Math.min(99, Math.max(0, trip[k] + +v)); render(true); },
-  add: v => { go("add", { mode: v }); if (v === "paste") document.getElementById("paste").focus({ preventScroll: true }); },
+  add: () => { go("add"); document.getElementById("paste").focus({ preventScroll: true }); },
   edit: v => { trip = newTrip(); go("add", { edit: v }); for (const s of routes().find(r => r.id === v).stops) addLine(s.ja, false, s); },
   paste: pasteList, copyAsk,
   names: v => openNames(v),
@@ -838,7 +781,6 @@ document.addEventListener("change", e => {
   const k = e.target.dataset.ch, v = e.target.value;
   if (!k) return;
   if (k === "file") return readFile(e.target.files[0]);
-  if (k === "shots") return readShots(e.target.files);
   conf[k] = !!v; saveConf();
   render(true);
 });

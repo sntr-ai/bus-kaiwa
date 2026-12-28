@@ -3,10 +3,6 @@
 // 版を変えるときは、下の値（SHA-256をbase64にしたもの）も直す。
 const CDN = "https://cdn.jsdelivr.net/npm/";
 const PARTS = {
-  "tesseract.js@5.1.1/dist/worker.min.js": "rKEiljn8mQfYb5boJZVaK3xXFtF/O8Os1x+cerZhgfw=",
-  "tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js": "ziDtqVM8vtHmwrQnb7rh4K3GG2dUtVEwhL5gF4e0V88=",
-  "tesseract.js-core@5.1.1/tesseract-core-lstm.wasm.js": "jwSqDMgee94z+A6S+gGnpmXwtIhNCYrPXenHEEoR36o=",
-  "@tesseract.js-data/jpn@1.0.0/4.0.0_best_int/jpn.traineddata.gz": "K2Pr+/FITeSgjOU7Ke+YocF2WKk8vTistmXX0xbQvog=",
   "@patdx/kuromoji@1.0.4/build/index.mjs": "9mhGsKfNEBI9U0pT+kDwJ0mENayFSMe92lTuMUXBvFw=",
   "@patdx/kuromoji@1.0.4/dict/base.dat.gz": "CAMyd2LhyTynMeQxmrg0M0DygGu4SUEgd4LN6dLVqOs=",
   "@patdx/kuromoji@1.0.4/dict/cc.dat.gz": "ArdjG+DU3joadc2fnMUVNuT5TJ5rOJuBPga6D25952U=",
