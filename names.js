@@ -117,22 +117,15 @@ function guessYomi(name, tokenize) {
 }
 
 // ---------- 読みの辞書（kuromoji）。初回だけ受信し、端末の中で動く ----------
-const DICT = "https://cdn.jsdelivr.net/npm/@patdx/kuromoji@1.0.4/";
+const DICT = "@patdx/kuromoji@1.0.4/";
 const DICT_SIZE = 17.8e6;
 let tokenizing = null, received = 0, onDict = null; // onDict: 受信の進み具合（0〜100）を受け取る関数
 const loadTokenizer = () => tokenizing ??= (async () => {
-  const { TokenizerBuilder } = await import(DICT + "build/index.mjs");
+  const { TokenizerBuilder } = await import(scriptUrl(await getPart(DICT + "build/index.mjs")));
   const loader = { async loadArrayBuffer(url) {
-    const r = await fetch(DICT + "dict/" + url.split("/").at(-1));
-    if (!r.ok) throw new Error("dict");
-    const parts = [];
-    for (const rd = r.body.getReader(); ;) {
-      const { done, value } = await rd.read();
-      if (done) break;
-      parts.push(value); received += value.length;
-      onDict?.(Math.min(99, Math.round(received / DICT_SIZE * 100)));
-    }
-    const b = await new Blob(parts).arrayBuffer(), h = new Uint8Array(b, 0, 2);
+    const b = await getPart(DICT + "dict/" + url.split("/").at(-1), n => {
+      received += n; onDict?.(Math.min(99, Math.round(received / DICT_SIZE * 100)));
+    }), h = new Uint8Array(b, 0, 2);
     return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b;
   } };
   const t = await new TokenizerBuilder({ loader }).build();

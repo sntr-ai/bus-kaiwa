@@ -76,6 +76,7 @@ const UI = {
   send: { en: "Show the driver", zh: "给司机看" },
   typeHere: { en: "Type here", zh: "在此输入" },
   listening: { en: "Listening… tap to stop", zh: "正在听…点按停止" },
+  micNote: { en: "Your voice may be sent to your browser's provider (such as Google or Apple) to be turned into text. You can type instead.", zh: "语音可能会发送给浏览器提供商（如谷歌、苹果）以转换为文字。您也可以打字。" },
   micFail: { en: "Could not hear you. Try again, or type.", zh: "没有听清，请重试或打字。" },
   total: { ja: "お支払いは合計この金額です。", en: "Please pay this amount in total.", zh: "请支付以下总金额。" },
 };

@@ -55,6 +55,7 @@ const usable = p => conf.route !== "free" || !["board", "alight"].includes(p.typ
 const routeName = r => [r.no, r.ja].filter(Boolean).join("　");
 const routeHead = r => `${r.no ? `<b class="no">${esc(r.no)}</b>` : ""}${esc(r.ja || "")}`;
 const sameRoute = (a, b) => (a.no || "") === (b.no || "") && (a.ja || "") === (b.ja || ""); // 番号と路線名が同じなら同じ路線
+const routeKey = r => JSON.stringify([r.no || "", r.ja || ""]);
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const unsure = r => stopList(r).filter(s => !s.ok).length; // 英語表記をまだ確かめていない停留所の数
 // いま使える支払い方法を並べた言葉。「現金かクレジットカード」など
@@ -179,9 +180,11 @@ const VIEWS = {
       <button class="btn wide" data-act="readLink">読み込む</button></section></div>`;
   },
   // 保存用URLの中身を見せてから登録する
-  restore: () => `<div class="crew">${crewBar("保存用URLの路線")}
-    <section class="trip"><h2>この${view.list.length}路線を登録しますか</h2><ul>${view.list.map(r => `<li>${esc(routeName(r))}：${r.stops.length}停留所</li>`).join("")}</ul>
-    ${view.list.some(r => routes().some(x => sameRoute(x, r))) ? `<p><strong>同じ番号・路線名の登録済みの路線は、この内容に置き換えます。</strong></p>` : ""}
+  restore: () => `<div class="crew">${crewBar(view.auto ? "前に登録した路線" : "保存用URLの路線")}
+    ${view.auto ? "<p><strong>この端末には、登録した路線が残っていません。</strong>開いたアドレスに入っている路線を、登録し直せます。</p>" : ""}
+    <div class="caution"><strong>自分で作ったURLか、信頼できる人のURLのときだけ登録してください。</strong>停留所名と英語表記は、そのままお客様に見せます。</div>
+    <section class="trip"><h2>この${view.list.length}路線を登録しますか</h2>${view.list.map(r => `<details><summary>${esc(routeName(r) || "（番号なし）")}：${r.stops.length}停留所</summary><ol>${r.stops.map(s => `<li>${esc(s.ja)}<br><small lang="en">${esc(s.en)}</small></li>`).join("")}</ol></details>`).join("")}
+    ${view.list.some(r => data.routes.some(x => sameRoute(x, r))) ? `<p><strong>同じ番号・路線名の登録済みの路線は、この内容に置き換えます。</strong></p>` : ""}
     <button class="btn main wide" data-act="saveLink">この内容で登録する</button></section></div>`,
 
   favEdit: () => `<div class="crew">${crewBar("よく使う質問を選ぶ")}<p>押すと登録、もう一度押すと外れます。登録した順に一覧の上に並びます。</p>
@@ -303,11 +306,13 @@ const VIEWS = {
   },
 
   talk: () => pax(UI.talkQ, `${langs().map(l => `<button class="btn mic wide" data-act="mic" data-v="${l}" lang="${LANGS[l].tag}">${ICON.mic}<span>${LANGS[l].name}</span></button>`).join("")}
+    <div class="note">${tr(UI.micNote)}</div>
     <label><span>${inline(UI.typeHere)}</span><textarea id="text" maxlength="500">${esc(view.text || "")}</textarea></label>
     <button class="opt go" data-act="sendTalk">${tr(UI.send)}</button>`),
 
   crewTalk: () => `<div class="crew">${crewBar("自由に話す・入力する")}
     <button class="btn mic wide" data-act="mic" data-v="ja">${ICON.mic}<span>日本語で話す</span></button>
+    <p class="note">音声は、文字にするためにブラウザの提供元（GoogleやAppleなど）へ送られることがあります。送りたくない内容は、下の欄に入力してください。</p>
     <label>伝えたいこと<textarea id="text" maxlength="500">${esc(view.text || "")}</textarea></label>
     <button class="btn main wide" data-act="sendCrew">翻訳してお客様に見せる</button>
     <p class="note" id="trnote">${"Translator" in self ? "初回は翻訳データの準備に時間がかかります。" : "この端末のブラウザは自動翻訳に対応していません。Google翻訳を開いて訳します。"}</p>
@@ -429,6 +434,18 @@ const loadOcr = () => self.Tesseract ? Promise.resolve() : new Promise((ok, no) 
   const t = Object.assign(document.createElement("script"), { ...OCR, crossOrigin: "anonymous", onload: ok, onerror: () => { t.remove(); no(new Error("load")); } });
   document.head.append(t);
 });
+// 読み取りの本体。計算部分を先につなぎ、言語データの受信先も検査済みのものに差し替えて、本体が検査なしで受信しに行かないようにする
+const SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
+let ocrParts = null;
+const ocrWorker = async () => {
+  await loadOcr();
+  const [core, main, jpn] = await (ocrParts ??= Promise.all([
+    `tesseract.js-core@5.1.1/tesseract-core-${WebAssembly.validate(new Uint8Array(SIMD)) ? "simd-" : ""}lstm.wasm.js`, "tesseract.js@5.1.1/dist/worker.min.js", "@tesseract.js-data/jpn@1.0.0/4.0.0_best_int/jpn.traineddata.gz",
+  ].map(n => getPart(n))).catch(e => { ocrParts = null; throw e; }));
+  const data = JSON.stringify(URL.createObjectURL(new Blob([jpn])));
+  const url = scriptUrl(`{ const get = self.fetch; self.fetch = (u, o) => String(u).includes(".traineddata") ? get(${data}) : get(u, o); }\n`, core, "\n;", main);
+  return Tesseract.createWorker("jpn", 1, { workerPath: url, workerBlobURL: false, cacheMethod: "none" });
+};
 // 小さい文字も読めるように拡大し、白黒にする
 async function forOcr(file) {
   const img = await createImageBitmap(file), k = Math.min(3, Math.max(1, 2000 / img.width), 6000 / img.height);
@@ -548,8 +565,7 @@ async function readShots(files) {
   let worker;
   try {
     status("読み取りの準備をしています");
-    await loadOcr();
-    worker = await Tesseract.createWorker("jpn");
+    worker = await ocrWorker();
     let n = 0;
     for (const f of files) {
       status(`読み取っています（${++n}/${files.length}枚）`);
@@ -573,9 +589,10 @@ function resolveStop({ ja, yomi = "", en = "", zh = "" }, own = []) {
 const inRow = list => list.filter((s, i) => s.ja !== list[i - 1]?.ja); // 続けて同じ名前（のりば違い）は1つにする
 // 路線を登録する。同じ番号・路線名の路線があれば置き換える
 function putRoutes(add) {
-  const at = r => routes().find(x => sameRoute(x, r));
-  add = add.map(r => ({ ...r, id: at(r)?.id || newId() }));
-  const list = [...routes().map(x => add.find(r => r.id === x.id) || x), ...add.filter(r => !at(r))];
+  const all = new Map(data.routes.map(r => [routeKey(r), r]));
+  add = add.map(r => ({ ...r, id: all.get(routeKey(r))?.id || newId() }));
+  for (const r of add) all.set(routeKey(r), r);
+  const list = [...all.values()];
   if (!storeData({ savedAt: savedAt(), routes: list })) return null;
   trip = newTrip();
   return add;
@@ -616,7 +633,7 @@ function saveBook(form) {
     add.push({ ...r, stops: view.parsed.routes[d.dataset.i].stops.map(s => resolveStop(s)) });
   }
   if (!add.length) return toast("登録する路線を選んでください");
-  const again = add.filter(r => routes().some(x => sameRoute(x, r)));
+  const again = add.filter(r => data.routes.some(x => sameRoute(x, r)));
   if (again.length && view.again !== again.map(routeName).join()) { view.again = again.map(routeName).join(); return toast(`「${routeName(again[0])}」${again.length > 1 ? `など${again.length}路線` : ""}は登録済みです。置き換えるときは、もう一度押してください`); }
   if (!putRoutes(add)) return;
   toDuty(); toast(`${add.length}路線を登録しました。${add.some(unsure) ? "英語表記を確かめてください" : "乗務する路線を選んでください"}`);
@@ -639,15 +656,20 @@ async function packRoutes(list) {
   for (const x of await pump(new TextEncoder().encode(json), new CompressionStream("deflate-raw"))) b += String.fromCharCode(x);
   return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
+// 保存用URLに入れられる量。これより多いと、開いた端末の動きが重くなる
+const MAX = { routes: 500, stops: 200, all: 20000 };
+const tooBig = list => list.length > MAX.routes || list.some(r => r.stops.length > MAX.stops) || list.reduce((n, r) => n + r.stops.length, 0) > MAX.all;
 async function unpackRoutes(code) {
   const bytes = Uint8Array.from(atob(code.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
   const list = JSON.parse(new TextDecoder().decode(await pump(bytes, new DecompressionStream("deflate-raw"), 5e6)));
   const t = (v, n = 80) => typeof v === "string" ? v.trim().slice(0, n) : "";
   const out = list.map(([no, ja, stops]) => ({ no: t(no, 8), ja: t(ja, 40), stops: stops.map(([ja, yomi, en, zh, ok]) => ({ ja: t(ja), yomi: t(yomi), en: t(en) || t(ja), zh: t(zh) || t(ja), ok: ok === 1 && !!t(en) })).filter(s => s.ja) }));
   if (!out.length || out.some(r => r.stops.length < 2)) throw new Error("empty");
+  if (tooBig(out)) throw new Error("size");
   return out;
 }
 async function makeLink() {
+  if (tooBig(data.routes)) return toast(`路線が多すぎて、保存用URLにできません（${MAX.routes}路線、1路線${MAX.stops}停留所まで）`);
   const url = `${location.origin}${location.pathname}#r=${await packRoutes(routes())}`, t = document.getElementById("linkurl");
   document.getElementById("link").hidden = false;
   t.value = url;
@@ -659,13 +681,14 @@ async function openLink(text) {
   const code = /#r=([\w-]+)/.exec(text.replace(/\s/g, ""))?.[1];
   if (!code) return toast("保存用URLを貼り付けてください");
   let list;
-  try { list = await unpackRoutes(code); } catch { return toast("保存用URLを読み取れませんでした。途中で切れていないか確かめてください"); }
+  try { list = await unpackRoutes(code); } catch (e) { return toast(e.message === "size" ? "このURLは路線や停留所が多すぎるため、読み込めません" : "保存用URLを読み取れませんでした。途中で切れていないか確かめてください"); }
   const plain = r => JSON.stringify([r.no || "", r.ja || "", r.stops.map(s => [s.ja, s.yomi || "", s.en, s.zh, !!s.ok])]);
-  if (list.every(r => routes().some(x => plain(x) === plain(r)))) return toast("このURLの路線は、すべて登録済みです");
+  const mine = new Set(data.routes.map(plain));
+  if (list.every(r => mine.has(plain(r)))) return toast("このURLの路線は、すべて登録済みです");
   go("restore", { list });
 }
 // 開いているページのアドレスにも、いまの路線を入れておく（#a=）。ホーム画面やブックマークに追加すると、
-// ブラウザとは別の保存場所で開かれたり、保存データが消えたりしても、そこから自動で元に戻せる
+// ブラウザとは別の保存場所で開かれたり、保存データが消えたりしても、そこから元に戻せる
 let addr = null;
 const setAddr = () => { if (addr !== null && !location.hash.startsWith("#r=") && location.hash !== addr) history.replaceState(history.state, "", location.pathname + location.search + addr); };
 async function keepAddr() {
@@ -677,7 +700,8 @@ async function keepAddr() {
 async function readHash() {
   const h = location.hash;
   if (h.startsWith("#a=") && !routes().length && !data.savedAt) { // この端末に保存データがないときだけ戻す
-    try { if (putRoutes(await unpackRoutes(h.slice(3)))) { render(); toast("登録した路線を元に戻しました"); } } catch {}
+    // 他人が作ったURLのこともあるので、中身を見せてから登録する。登録しなくても、アドレスは消さずに残す
+    try { return go("restore", { list: await unpackRoutes(h.slice(3)), auto: true }); } catch {}
   }
   if (h.startsWith("#r=")) history.replaceState(history.state, "", location.pathname + location.search);
   await keepAddr();
