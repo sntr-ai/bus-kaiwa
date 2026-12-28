@@ -17,7 +17,12 @@ function moveOld() {
   localStorage.removeItem("bus-kaiwa-companies");
   return d;
 }
-const routes = () => data.routes;
+// 路線番号の小さい順。「副21」は中の数字で比べて「21」の次に置き、数字のない番号は最後にする
+const byNo = (a, b) => {
+  const [x, y] = [a, b].map(r => { const no = (r.no || "").normalize("NFKC"), m = /\d+/.exec(no); return { no, n: m ? +m[0] : Infinity, head: m ? m.index : 0 }; });
+  return (x.n === y.n ? 0 : x.n - y.n) || x.head - y.head || x.no.localeCompare(y.no, "ja", { numeric: true }) || (a.ja || "").localeCompare(b.ja || "", "ja");
+};
+const routes = () => [...data.routes].sort(byNo);
 // 路線番号を別に持っていた頃の保存形式
 if (conf.no) { for (const r of data.routes) r.no = conf.no[r.id] ?? r.no; delete conf.no; try { localStorage.setItem("bus-kaiwa-routes", JSON.stringify(data)); } catch {} }
 if (conf.reverse) conf.pat = 1; // 以前の保存形式
