@@ -450,10 +450,30 @@ function cleanStop(name) {
   }
   return s;
 }
+// AIのコピーボタンなどで改行が消えた一覧を、停留所ごとの改行に戻す
+function restoreLines(text) {
+  text = text.normalize("NFKC").replace(/;/g, "\n");
+  const only = () => { const l = text.split(/\r?\n/).filter(l => l.trim() && !/^\s*```/.test(l)); return l.length === 1 && l[0].trim(); };
+  // 「1. 中央駅 2. 市役所前…」：1から順に続く番号
+  if (only()) {
+    let n = 0;
+    const numbered = only().replace(/(^|\D)(\d{1,3})(?=[.)])/g, (m, a, b) => +b === n + 1 ? (n++, `${a}\n${b}`) : m);
+    if (n > 1) text = numbered;
+  }
+  // 「名前,よみ,英語 名前,よみ,英語…」：英語のあとに日本語が続く所が切れ目。「21世紀…」「JA…」のように名前の頭に付く数字と大文字は、次の名前に含める
+  text = text.replace(/(,\s*[ぁ-ゖァ-ヺー・\s]+,\s*[A-Za-z0-9][^,\n\u3040-\u30ff\u3400-\u9fff々]*?)(?<!,\s*[A-Z0-9]*)\s*(?=(?:[A-Z]+|\d+)?[\u3040-\u30ff\u3400-\u9fff々])/g, "$1\n");
+  const one = only();
+  if (!one) return text;
+  // 「中央駅→市役所前→…」「中央駅、市役所前、…」「中央駅 市役所前 …」
+  const cells = (/[,、→|]/.test(one) ? one.split(/\s*[,、→|]\s*/) : one.split(/\s+/)).filter(Boolean);
+  if (cells.length < 3 || /[。:]/.test(one) || !cells.every(c => JA.test(c))) return text;
+  const pairs = cells.length % 2 === 0 && cells.every((c, i) => KANA.test(c) === (i % 2 === 1));
+  return pairs ? cells.map((c, i) => c + (i % 2 ? "\n" : ",")).join("") : cells.join("\n");
+}
 // 貼り付けた文 → 停留所。1行を1停留所とし、番号・記号・表の罫線などの飾りを外す
 function parsePaste(text) {
   const rows = [];
-  for (const line of text.replace(/^[\s・]*[①-⑳㉑-㊿]\s*/gm, "").normalize("NFKC").split(/\r?\n/)) {
+  for (const line of restoreLines(text.replace(/^[\s・]*[①-⑳㉑-㊿]\s*/gm, "")).split(/\r?\n/)) {
     if (/^\s*(?:```|[-*_=|:\s]*$)/.test(line)) continue; // 空行・区切り線・表の罫線
     const heading = /^\s*#/.test(line);
     const l = line.replace(/\s*\?[\s|*]*$/, "").replace(/\*\*|__|`/g, "").replace(/^[\s>|]+/, "").replace(/^(?:\d{1,3}\s*[.):、]\s*|\(\d{1,3}\)\s*|[-*+•・●○◎■□▼▽◆◇→↓]\s*)+/u, "").replace(/(?:\s+\d{1,2}:\d{2})+\s*$/, m => m.trim().replace(/\s+/g, "\t").replace(/^/, "\t"));
@@ -486,10 +506,11 @@ const ASK = () => `次のバス路線の停留所を、始発から終点まで�
 会社：（ここに会社名を書く）
 路線：（ここに路線番号と行き先を書く）
 
-・停留所ごとに改行し、「停留所名,よみがな（ひらがな）,英語表記」の形で書く
+・1行に1停留所ずつ、「停留所名,よみがな（ひらがな）,英語表記;」の形で書く。行の最後には必ず ; を付ける
+・全体を1つのコードブロックに入れる
 ・停留所名は略さず、正式な名前にする
 ・英語表記は、会社の公式の表記があればそれを使う
-・番号・記号・説明・見出しは付けない`;
+・番号・説明・見出しは付けない`;
 async function copyAsk() {
   try { await navigator.clipboard.writeText(ASK()); toast("写しました。AIに貼り付けて、会社名と路線を書き足してください"); }
   catch { const t = document.getElementById("paste"); t.value = ASK(); t.select(); toast("自動で写せませんでした。欄に入れた文をコピーしてください"); }
@@ -501,7 +522,8 @@ function pasteList() {
   document.getElementById("lines").replaceChildren();
   for (const r of rows) addLine(r.ja, r.off, r);
   const n = rows.filter(r => !r.off).length;
-  toast(`${n}停留所を入れました。${n < rows.length ? "停留所でなさそうな行は消してあります" : "間違いがないか確かめてください"}`);
+  if (rows.length === 1 && text.trim().length > 20) toast("1停留所しか読み取れませんでした。停留所ごとに改行されているか確かめてください");
+  else toast(`${n}停留所を入れました。${n < rows.length ? "停留所でなさそうな行は消してあります" : "間違いがないか確かめてください"}`);
   document.getElementById("addform").scrollIntoView({ behavior: "smooth" });
 }
 function addLine(text, off, from = {}, after) {
