@@ -167,11 +167,11 @@ const VIEWS = {
   routes: () => {
     const rs = routes();
     return `<div class="crew">${crewBar(rs.length ? `登録した路線（${rs.length}）` : "登録した路線")}
+    <section class="trip"><h2>路線を足す</h2>${WAYS}</section>
     ${rs.length ? `<p><strong>自動で保存しています。</strong>次に開いたときも、そのまま使えます。</p><ul class="routes">${rs.map(r => `<li class="trip"><h2>${routeHead(r) || "（番号なし）"}</h2>
       <p>${esc(r.stops[0].ja)} から ${esc(r.stops.at(-1).ja)}（${r.stops.length}停留所）</p>
       ${unsure(r) ? `<button class="btn wide check" data-act="names" data-v="${esc(r.id)}">英語表記を確かめる（残り${unsure(r)}）</button>` : `<button class="btn wide" data-act="names" data-v="${esc(r.id)}">英語表記を直す</button>`}
       <div class="dirs"><button class="btn" data-act="edit" data-v="${esc(r.id)}">編集</button><button class="btn ${view.del === r.id ? "danger" : ""}" data-act="delRoute" data-v="${esc(r.id)}">${view.del === r.id ? "本当に削除" : "削除"}</button></div></li>`).join("")}</ul>` : "<p>まだ登録していません。</p>"}
-    <section class="trip"><h2>路線を足す</h2>${WAYS}</section>
     ${rs.length ? `<section class="trip"><h2>機種を変えるとき</h2><p>保存用URLを作り、新しいスマホで開くと、同じ路線を使えます。控えとしてメモに残しておくこともできます。</p>
       <button class="btn wide" data-act="makeLink">保存用URLを作ってコピー</button>
       <div id="link" class="stack" hidden><label>保存用URL<textarea id="linkurl" rows="3" readonly></textarea></label><p class="note" id="linknote"></p></div></section>` : ""}
