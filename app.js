@@ -118,6 +118,8 @@ const ackBtns = () => `<button class="opt go" data-act="ack" data-v="ok">${tr(UI
 
 const WAYS = `<button class="btn wide" data-act="add">コピペで入れる：おすすめ</button><button class="btn wide" data-act="importer">エクセルで入れる</button>`;
 
+const DISCLAIMER = "個人が作った試作版で、バス会社の公式アプリではありません。不具合や翻訳の誤りが起きることがあります。利用によって生じた損害について、作者は一切の責任を負いません。";
+
 // ---------- 画面 ----------
 const VIEWS = {
   home: () => `<div class="crew"><header class="bar"><h1 tabindex="-1"><small>${esc(routeName(crewRoute()))}</small>${conf.route === "free" ? "乗務中" : `${esc(stops().at(-1).ja)} 行き`}</h1>
@@ -130,7 +132,7 @@ const VIEWS = {
     <section><h2>伝える</h2><div class="tiles">${tile("pad")}${tells(false)}</div>
       <details ${moreOpen ? "open" : ""}><summary>ほかの案内</summary><div class="tiles">${tells(true)}</div></details></section>
     <button class="btn wide" data-act="crewTalk">${ICON.mic}自由に話す・入力する</button>
-    <p class="note">必ず停車中に操作してください。</p></div>`,
+    <p class="note">必ず停車中に操作してください。<br>${DISCLAIMER}</p></div>`,
 
   duty: () => {
     const rs = routes();
@@ -155,7 +157,7 @@ const VIEWS = {
     ${onDuty() ? `<button class="btn wide" data-act="endDuty">今日の乗務を終える</button>` : ""}
     ${rs.length ? `<button class="btn wide" data-act="routes">登録した路線の一覧・追加</button><button class="btn wide" data-act="free">路線を選ばずに始める</button>` : `<button class="btn wide" data-act="routes">保存用URLから路線を戻す</button>`}
     <button class="btn wide" data-act="setup">設定</button>
-    <p class="note">${data.savedAt ? `路線データ：${esc(data.savedAt)}に登録（自動で保存しています）<br>` : ""}個人が作った試作版です。バス会社の公式アプリではありません。</p></div>`;
+    <p class="note">${data.savedAt ? `路線データ：${esc(data.savedAt)}に登録（自動で保存しています）<br>` : ""}${DISCLAIMER}</p></div>`;
   },
 
   setup: () => `<div class="crew">${crewBar("設定")}
