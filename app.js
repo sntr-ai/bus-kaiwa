@@ -112,8 +112,12 @@ function pax(q, body) {
 const ackBtns = () => `<button class="opt go" data-act="ack" data-v="ok">${tr(UI.ok)}</button>
   <button class="opt plain" data-act="ack" data-v="notOk">${tr(UI.notOk)}</button>`;
 
-const WAYS = `<button class="btn wide" data-act="add">コピペで入れる：おすすめ</button><button class="btn wide" data-act="importer">エクセルで入れる</button>`;
+const ways = main => `<button class="btn ${main ? "main" : ""} wide" data-act="add">コピペで入れる：おすすめ</button><button class="btn wide" data-act="importer">エクセルで入れる</button>`;
 
+// 支払い方法を一度でも決めたか。決めないと「現金だけ」と案内してしまうので、最初に選んでもらう
+const paid = () => conf.paid || Object.keys(PAYS).some(k => conf[k]);
+const payStep = (no = "") => `<section class="trip"><h2>${no}使える支払い方法を選ぶ</h2>${paid() ? `<p><strong>✓ 決定済み：${esc(["現金", ...Object.keys(PAYS).filter(k => conf[k]).map(k => PAYS[k].ja)].join("、"))}</strong></p>` : `<p>バスで使える支払い方法を選ぶと、お客様への案内の文に入ります。</p>`}
+  <button class="btn ${paid() ? "" : "main"} wide" data-act="setup">${paid() ? "支払い方法を直す" : "支払い方法を選ぶ"}</button></section>`;
 const DISCLAIMER = "個人が作った試作版で、バス会社の公式アプリではありません。不具合や翻訳の誤りが起きることがあります。利用によって生じた損害について、作者は一切の責任を負いません。";
 
 // ---------- 画面 ----------
@@ -142,29 +146,31 @@ const VIEWS = {
     };
     const recent = rs.length > 5 ? conf.recent.map(id => rs.find(r => r.id === id)).filter(Boolean) : [];
     return `<div class="crew"><header class="bar"><h1 tabindex="-1">${rs.length ? "乗務する路線を選ぶ" : "乗務をはじめる"}</h1>${onDuty() ? back : ""}</header>
-    ${rs.length ? "" : `<section class="trip">
-      <button class="btn main wide" data-act="free">路線を登録せずに始める</button><p class="note">整理券の番号を聞き、運賃表示を見て計算します。停留所の一覧は出ません。</p></section>
-      <section class="trip"><h2>停留所の一覧も使いたいとき</h2>
-      ${WAYS}</section>`}
+    ${rs.length ? (paid() ? "" : payStep()) : `<p>はじめに、1から順に準備してください。準備は最初の1回だけです。</p>
+    ${payStep("1. ")}
+    <section class="trip"><h2>2. 路線を登録する</h2><p>停留所の一覧を入れると、乗った場所と降りる場所を聞けます。</p>${ways(paid())}</section>
+    <section class="trip"><h2>3. 行き先を選んで始める</h2><p class="note">路線を登録すると、この画面に行き先のボタンが出ます。</p></section>`}
     ${rs.length > 5 ? `<label>路線番号・路線名・停留所名でさがす<input type="search" id="find" autocomplete="off"></label>` : ""}
     ${recent.length ? `<section id="recent"><h2>最近乗務した路線</h2><ul class="routes">${recent.map(card).join("")}</ul></section>` : ""}
     ${rs.length ? `<section>${recent.length ? "<h2>すべての路線</h2>" : ""}<ul class="routes" id="routes">${rs.map(card).join("")}</ul><p id="none" hidden>見つかりません。別の言葉でさがしてください。</p></section>` : ""}
     ${onDuty() ? `<button class="btn wide" data-act="endDuty">今日の乗務を終える</button>` : ""}
     ${rs.length ? `<button class="btn wide" data-act="routes">登録した路線の一覧・追加</button><button class="btn wide" data-act="free">路線を選ばずに始める</button>` : `<button class="btn wide" data-act="routes">保存用URLから路線を戻す</button>`}
-    <button class="btn wide" data-act="setup">設定</button>
+    ${rs.length ? `<button class="btn wide" data-act="setup">設定</button>` : ""}
+    ${rs.length ? "" : `<section class="short"><h2>使い方がわかっている方の近道</h2><button class="btn wide" data-act="free">準備をせずに始める</button><p class="note">停留所は聞けません。整理券の番号を聞き、運賃表示を見て計算します。</p></section>`}
     <p class="note">${data.savedAt ? `路線データ：${esc(data.savedAt)}に登録（自動で保存しています）<br>` : ""}${DISCLAIMER}</p></div>`;
   },
 
   setup: () => `<div class="crew">${crewBar("設定")}
-    <button class="btn wide" data-act="routes">登録した路線の一覧</button>
+    <h2 style="margin:0">使える支払い方法</h2><p class="note">現金は、いつも案内に入ります。</p>
     ${Object.entries(PAYS).map(([k, p]) => `<label>${p.label}<select data-ch="${k}"><option value="">使えない</option><option value="1" ${conf[k] ? "selected" : ""}>使える</option></select></label>`).join("")}
-    <button class="btn main wide" data-act="home">これで決定</button></div>`,
+    <button class="btn main wide" data-act="payDone">これで決定</button>
+    ${routes().length ? `<button class="btn wide" data-act="routes">登録した路線の一覧</button>` : ""}</div>`,
 
   // 登録した路線の一覧。1路線ずつ編集・削除できる
   routes: () => {
     const rs = routes();
     return `<div class="crew">${crewBar(rs.length ? `登録した路線（${rs.length}）` : "登録した路線")}
-    <section class="trip"><h2>路線を足す</h2>${WAYS}</section>
+    <section class="trip"><h2>路線を足す</h2>${ways()}</section>
     ${rs.length ? `<p><strong>自動で保存しています。</strong>次に開いたときも、そのまま使えます。</p><ul class="routes">${rs.map(r => `<li class="trip"><h2>${routeHead(r) || "（番号なし）"}</h2>
       <p>${esc(r.stops[0].ja)} から ${esc(r.stops.at(-1).ja)}（${r.stops.length}停留所）</p>
       ${unsure(r) ? `<button class="btn wide check" data-act="names" data-v="${esc(r.id)}">英語表記を確かめる（残り${unsure(r)}）</button>` : `<button class="btn wide" data-act="names" data-v="${esc(r.id)}">英語表記を直す</button>`}
@@ -622,6 +628,7 @@ function saveNames(form) {
 const ACT = {
   home: goHome,
   setup: () => go("setup"),
+  payDone: () => { conf.paid = true; saveConf(); goHome(); },
   favEdit: () => go("favEdit"),
   fav: v => {
     conf.fav = conf.fav.includes(v) ? conf.fav.filter(x => x !== v) : [...conf.fav, v];
