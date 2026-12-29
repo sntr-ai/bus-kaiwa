@@ -185,7 +185,10 @@ const VIEWS = {
     <div class="caution"><strong>自分で作ったURLか、信頼できる人のURLのときだけ登録してください。</strong>停留所名と英語表記は、そのままお客様に見せます。</div>
     <section class="trip"><h2>この${view.list.length}路線を登録しますか</h2>${view.list.map(r => `<details><summary>${esc(routeName(r) || "（番号なし）")}：${r.stops.length}停留所</summary><ol>${r.stops.map(s => `<li>${esc(s.ja)}<br><small lang="en">${esc(s.en)}</small></li>`).join("")}</ol></details>`).join("")}
     ${view.list.some(r => data.routes.some(x => sameRoute(x, r))) ? `<p><strong>同じ番号・路線名の登録済みの路線は、この内容に置き換えます。</strong></p>` : ""}
-    <button class="btn main wide" data-act="saveLink">この内容で登録する</button></section></div>`,
+    ${view.list.some(r => r.stops.some(s => s.ok)) ? `<p>人からもらったURLのときは、登録したあとに英語表記を確かめてください。</p>
+    <div class="stack"><button class="btn main wide" data-act="saveLink" data-v="mine">自分で作ったURLなので、このまま登録</button>
+    <button class="btn wide" data-act="saveLink">人からもらったURLとして登録</button></div>`
+      : `<button class="btn main wide" data-act="saveLink">この内容で登録する</button>`}</section></div>`,
 
   favEdit: () => `<div class="crew">${crewBar("よく使う質問を選ぶ")}<p>押すと登録、もう一度押すと外れます。登録した順に一覧の上に並びます。</p>
     <div class="stack">${["pad", ...PHRASES.map(p => p.id)].sort((a, b) => (item(a).group === "tell") - (item(b).group === "tell")).map(id => { const n = conf.fav.indexOf(id) + 1;
@@ -262,11 +265,11 @@ const VIEWS = {
     if (p.type === "ticket") return pax(p, `<output class="num" aria-live="polite">${esc(view.num || "") || "&nbsp;"}</output>
       <div class="pad3">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0"].map(k => `<button class="btn" data-act="num" data-v="${k}" ${k === "⌫" ? 'aria-label="Delete"' : ""}>${k}</button>`).join("")}</div>
       <button class="opt go" data-act="ticket" ${view.num ? "" : "disabled"}>${tr(UI.done)}</button><button class="opt plain" data-act="noTicket">${tr(UI.noTicket)}</button>${otherBtn()}`);
-    // 停留所の一覧
+    // 停留所の一覧。訳がなく日本語名のまま出すところは、バス停の表示と見比べられるよう日本語の字形にする
     const from = p.type === "alight" ? (trip.board ?? 0) + 1 : 0;
     const to = p.type === "board" ? stops().length - 2 : stops().length - 1;
     return pax(p, `<ul class="stops">${stops().map((s, i) => i < from || i > to ? "" : `<li><button data-act="stop" data-v="${i}"><span class="two">${langs().map(l =>
-        `<span lang="${LANGS[l].tag}">${esc(s[l])}</span>`).join("")}</span>${s.zh === s.ja && lang !== "en" ? "" : `<small lang="ja">${esc(s.ja)}</small>`}</button></li>`).join("")}</ul>
+        `<span lang="${s[l] === s.ja ? "ja" : LANGS[l].tag}">${esc(s[l])}</span>`).join("")}</span>${s.zh === s.ja && lang !== "en" ? "" : `<small lang="ja">${esc(s.ja)}</small>`}</button></li>`).join("")}</ul>
       <button class="opt plain" data-act="ack" data-v="dontKnow">${tr(UI.dontKnow)}</button>${otherBtn()}`);
   },
 
@@ -428,6 +431,7 @@ const TIME = /^\d{1,2}[::]\d{2}$/, KANA = /^[ぁ-ゖァ-ヺー・\s]+$/, LATIN =
 // 停留所名に付いたのりばの記号（-A、[東口9]、(③市場前)、(A-駅方面) など）を外す
 function cleanStop(name) {
   let s = name.normalize("NFKC").trim();
+  if (s.length > 200) return s; // 停留所名ではない長い文。下の処理は長い文字で極端に遅くなる
   for (let hit = true; hit;) {
     hit = false;
     for (const re of [/\s*-[A-Z]$/, /\s*[[【][^\]】]*[\]】]$/, /(?<=[\]】])\s*\([^()]*\)$/, /\s*\((?:\d[^()]*|[A-Z]\s*[-−ー][^()]*|[^()]*(?:方面|方向|のりば|乗り場|降車場?|乗車場?|始発|から))\)$/]) {
@@ -710,7 +714,10 @@ const ACT = {
     view.del = null; render(true); toast("路線を削除しました");
   },
   makeLink, readLink: () => openLink(document.getElementById("linkin").value),
-  saveLink: () => { if (putRoutes(view.list)) { toDuty(); toast("登録しました"); } },
+  saveLink: v => { // 人からもらった路線は「確認済み」の印を引き継がない。引き継ぐと、ほかの路線の英語表記にもそのまま使われる
+    const add = putRoutes(v === "mine" ? view.list : view.list.map(r => ({ ...r, stops: r.stops.map(s => ({ ...s, ok: false })) })));
+    if (add) { toDuty(); toast(add.some(unsure) ? "登録しました。英語表記を確かめてください" : "登録しました"); }
+  },
   show: v => go("show", { id: v }),
   crewTalk: () => go("crewTalk"),
   talk: () => go("talk", { from: view.id }),

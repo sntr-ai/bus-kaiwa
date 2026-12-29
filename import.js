@@ -22,13 +22,24 @@ function unzip(buf) {
     return f.m ? raw.pipeThrough(new DecompressionStream("deflate-raw")) : raw;
   };
 }
+// 細工したファイルや大きすぎる表で、端末の動きが止まらないようにする上限
+const BOOK = { bytes: 50e6, rows: 50000, cols: 1000, cells: 2e6, text: 2e7, cell: 8000 };
+const tooLarge = () => new Error("表が大きすぎて読み取れません。必要な路線だけを別のファイルに分けてください。");
 async function readXlsx(buf) {
   if (buf.byteLength > 4 && new DataView(buf).getUint32(0) === 0xD0CF11E0) throw new Error("古い形式（.xls）か、パスワード付きのファイルです。Excelで「.xlsx」形式・パスワードなしで保存し直してください。");
   const open = unzip(buf);
   if (!open) throw new Error("Excelファイル（.xlsx）として読み取れませんでした。");
+  let bytes = 0, cells = 0, text = 0; // ファイル全体の合計
   const xml = async name => {
-    const f = open(name);
-    return f && new DOMParser().parseFromString(await new Response(f).text(), "application/xml");
+    const f = open(name), out = [];
+    if (!f) return null;
+    for (const rd = f.getReader(); ;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      if ((bytes += value.length) > BOOK.bytes) { rd.cancel().catch(() => {}); throw tooLarge(); }
+      out.push(value);
+    }
+    return new DOMParser().parseFromString(await new Blob(out).text(), "application/xml");
   };
   const all = (n, t) => [...n.getElementsByTagNameNS("*", t)];
   // ふりがな（rPh）は除いて文字だけ取り出す
@@ -46,17 +57,25 @@ async function readXlsx(buf) {
     for (const c of all(doc, "c")) {
       const [, col, row] = /^([A-Z]+)(\d+)$/.exec(c.getAttribute("r") || "") || [];
       if (!col) continue;
+      const y = row - 1, x = [...col].reduce((a, x) => a * 26 + x.charCodeAt(0) - 64, 0) - 1;
       const v = all(c, "v")[0]?.textContent ?? "", type = c.getAttribute("t");
-      const val = type === "s" ? shared[+v] : type === "inlineStr" ? str(c) : v;
-      if (val) (rows[row - 1] ??= [])[[...col].reduce((a, x) => a * 26 + x.charCodeAt(0) - 64, 0) - 1] = val;
+      const val = (type === "s" ? shared[+v] : type === "inlineStr" ? str(c) : v)?.slice(0, BOOK.cell);
+      if (!val) continue;
+      if (y >= BOOK.rows || x >= BOOK.cols || (text += val.length) > BOOK.text) throw tooLarge();
+      (rows[y] ??= [])[x] = val;
     }
     // 結合したセルは、左上の値を全体に入れる
     for (const x of all(doc, "mergeCell")) {
       const p = (x.getAttribute("ref") || "").match(/[A-Z]+|\d+/g) || [], n = s => [...s].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
       if (p.length !== 4) continue;
       const [c1, r1, c2, r2] = [n(p[0]), p[1] - 1, n(p[2]), p[3] - 1], v = rows[r1]?.[c1];
-      if (v && (c2 - c1 + 1) * (r2 - r1 + 1) <= 2000) for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) (rows[r] ??= [])[c] = v;
+      if (!v || (c2 - c1 + 1) * (r2 - r1 + 1) > 2000) continue;
+      const area = (c2 - c1 + 1) * (r2 - r1 + 1);
+      if ((cells += area) > BOOK.cells || (text += area * v.length) > BOOK.text) throw tooLarge();
+      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) (rows[r] ??= [])[c] = v;
     }
+    // 空いている欄も含めた、表の広さ
+    if ((cells += rows.length * rows.reduce((a, r) => Math.max(a, r.length), 0)) > BOOK.cells) throw tooLarge();
     book.push({ name: s.getAttribute("name").trim(), hidden: /hidden/i.test(s.getAttribute("state") || ""), rows: Array.from(rows, r => r || []) });
   }
   return book;
@@ -96,7 +115,7 @@ const NOTE = /[。※]|^(備考|注意?|合計|計|所要時間|距離|運賃|�
 const isStop = t => { const k = key(t); return JA.test(k) && k.length <= 40 && !labelOf(k) && !NOTE.test(k) && !/^[\d:.()時分円km]+$/.test(k); };
 // 1つの欄に「A→B→C」とまとめて書かれていれば分ける。欄の中の改行は、3つ以上なら区切り、2つなら折り返しとみなす
 function stopsIn(v) {
-  const raw = String(v ?? "").trim(), lines = raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const raw = String(v ?? "").trim(), lines = raw.split(/\r?\n/).map(clean).filter(Boolean);
   const parts = lines.length > 2 ? lines : lines.join("").split(/\s*(?:→|⇒|➡|⇔|↔|、|，)\s*/);
   return parts.map(x => cleanStop(clean(x).replace(/^(?:[①-⑳]|\(?\d{1,3}[.)、::]|\(\d{1,3}\))\s*/, ""))).filter(isStop);
 }
