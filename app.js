@@ -113,6 +113,28 @@ function pax(q, body) {
     <div class="q" tabindex="-1">${langs().filter(l => q[l]).map(l => `<div><p lang="${LANGS[l].tag}">${esc(q[l])}</p></div>`).join("")}</div>
     <p class="jp">${esc(q.ja)}</p></section><section class="body">${body}</section></div>`;
 }
+// お客様用のキーボード。乗務員のスマホに英語や中国語のキーボードがなくても打てるように、画面の中に出す。
+// 中国語はピンインで打ち、出てきた候補から漢字を選ぶ（pinyin.js）
+const keyboard = () => { const zh = view.kb === "zh"; return `<div class="kb" lang="${zh ? "zh-Hans" : "en"}">${zh ? `<div class="cand" id="cand"></div>` : ""}${
+  ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm'", zh ? "，。？" : ",.?"].map((row, i) => `<div>${[...row].map(c => `<button data-act="key1" data-v="${esc(c)}">${esc(c)}</button>`).join("")}${
+  i === 3 ? `<button class="w" data-act="key1" data-v="⌫" aria-label="Delete">⌫</button>` : i === 4 ? `<button class="sp" data-act="key1" data-v=" ">${zh ? "空格" : "space"}</button><button class="w" data-act="key1" data-v="clear">${zh ? "清空" : "clear"}</button>${lang === "en" ? "" : `<button class="w" data-act="kbOpen" data-v="${zh ? "en" : "zh"}">${zh ? "ABC" : "拼音"}</button>`}` : ""}</div>`).join("")}</div>`; };
+const kbButtons = () => langs().map(l => `<button class="opt plain" data-act="kbOpen" data-v="${l}" lang="${LANGS[l].tag}">${UI.typeHere[l]}</button>`).join("");
+// 打ちかけのピンインと、漢字の候補
+function drawCand() {
+  const box = document.getElementById("cand"); if (!box) return;
+  const list = Pinyin.candidates(view.py || "");
+  box.classList.toggle("all", !!view.candAll);
+  box.innerHTML = `<p>${esc(view.py || "") || (Pinyin.ready() ? "请输入拼音，再选汉字" : "正在加载词库…")}</p><div>${list.slice(0, view.candAll ? 80 : 20).map(([w], i) => `<button data-act="pick" data-v="${i}">${w}</button>`).join("")}</div>${
+    list.length > 3 ? `<button class="more" data-act="candAll" aria-expanded="${!!view.candAll}" aria-label="更多">${view.candAll ? "▲" : "▼"}</button>` : ""}`;
+}
+function setText(v) { const t = document.getElementById("text"); view.text = v.slice(0, 500); t.value = view.text; t.scrollTop = t.scrollHeight; }
+function pickCand(i) {
+  const c = Pinyin.candidates(view.py || "")[i]; if (!c) return false;
+  setText((view.text || "") + c[0]); view.py = view.py.slice(c[1]).replace(/^'+/, ""); view.candAll = false;
+  return true;
+}
+// 打ちかけのピンインを、先頭の候補で決めてしまう。漢字にならないものは、そのまま残す
+function endPinyin() { while (view.py && pickCand(0)); if (view.py) { setText((view.text || "") + view.py); view.py = ""; } }
 const otherBtn = () => `<button class="opt plain" data-act="talk">${tr(UI.other)}</button>`;
 const ackBtns = () => `<button class="opt go" data-act="ack" data-v="ok">${tr(UI.ok)}</button>
   <button class="opt plain" data-act="ack" data-v="notOk">${tr(UI.notOk)}</button>${otherBtn()}`;
@@ -306,7 +328,8 @@ const VIEWS = {
 
   talk: () => pax(UI.talkQ, `${langs().map(l => `<button class="btn mic wide" data-act="mic" data-v="${l}" lang="${LANGS[l].tag}">${ICON.mic}<span>${LANGS[l].name}</span></button>`).join("")}
     <div class="note">${tr(UI.micNote)}</div>
-    <label><span>${inline(UI.typeHere)}</span><textarea id="text" maxlength="500">${esc(view.text || "")}</textarea></label>
+    <textarea id="text" class="${view.kb ? "low" : ""}" readonly aria-label="Your message">${esc(view.text || "")}</textarea>
+    ${view.kb ? keyboard() : kbButtons()}
     <button class="opt go" data-act="sendTalk">${tr(UI.send)}</button>`),
 
   crewTalk: () => `<div class="crew">${crewBar("自由に話す・入力する")}
@@ -326,6 +349,7 @@ function render(keep) {
   const y = scrollY;
   $app.innerHTML = VIEWS[view.name]();
   scrollTo(0, keep ? y : 0);
+  drawCand();
   if (!keep) $app.querySelector("[tabindex='-1']")?.focus({ preventScroll: true });
 }
 function go(name, props = {}) {
@@ -384,9 +408,10 @@ async function translate(text, from, to) {
 const gUrl = (text, from, to) => `https://translate.google.com/?op=translate&sl=${from === "ja" ? "ja" : LANGS[from].g}&tl=${to === "ja" ? "ja" : LANGS[to].g}&text=${encodeURIComponent(text)}`;
 
 async function sendTalk() {
+  endPinyin();
   const text = document.getElementById("text").value.trim();
   if (!text) return toast("Speak or type first / 请先说话或打字");
-  const from = lang !== "both" ? lang : /[\u4e00-\u9fff]/.test(text) ? "zh" : "en";
+  const from = /[\u4e00-\u9fff]/.test(text) ? "zh" : "en"; // 中国語の画面でも、英語で打つことがある
   const base = { q: "お客様から", src: text, srcLang: from, from: view.from };
   go("busy", { src: text, links: [["", gUrl(text, from, "ja")]] }); const mine = view;
   let res;
@@ -722,6 +747,31 @@ const ACT = {
   crewTalk: () => go("crewTalk"),
   talk: () => go("talk", { from: view.id }),
   mic, sendTalk, sendCrew,
+  kbOpen: v => {
+    view.text = document.getElementById("text").value; endPinyin();
+    view.kb = v; render(true);
+    document.getElementById("text").scrollIntoView({ block: "start" });
+    if (v !== "zh" || Pinyin.ready()) return;
+    const mine = view;
+    Pinyin.load().then(() => { if (view === mine) drawCand(); }).catch(() => {
+      if (view !== mine) return;
+      view.kb = "en"; view.py = ""; render(true); toast("无法加载中文键盘，请用英文输入");
+    });
+  },
+  key1: v => {
+    view.text = document.getElementById("text").value;
+    if (rec) { stopMic(); render(true); } // 聞き取りの結果で、打った文字が消えないようにする
+    const py = view.py || "";
+    view.candAll = false;
+    if (v === "clear") { view.py = ""; setText(""); }
+    else if (v === "⌫") { if (py) view.py = py.slice(0, -1); else setText([...view.text].slice(0, -1).join("")); }
+    else if (view.kb === "zh" && (/[a-z]/.test(v) || (v === "'" && py))) { if (py.length < 60) view.py = py + v; }
+    else if (v === " " && py) pickCand(0); // 空白は、先頭の候補を選ぶ
+    else { endPinyin(); setText(view.text + v); }
+    drawCand();
+  },
+  pick: v => { pickCand(+v); drawCand(); },
+  candAll: () => { view.candAll = !view.candAll; drawCand(); },
   lang: v => {
     // 片方の言語だけで訳した自由文は、訳のある言語にしか切り替えない
     if (view.name === "custom" && v !== "both" && !view.q[v]) return toast("この文はもう一方の言語に訳していません");

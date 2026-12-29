@@ -121,6 +121,19 @@ label { display: grid; gap: 6px; font-weight: 700; }
 .count output { width: 1.6em; text-align: center; font-size: 2rem; font-variant-numeric: tabular-nums; }
 .yen { font-size: clamp(4rem, 24vw, 8rem); line-height: 1.1; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .break { text-align: center; font-size: 1.1rem; }
+.kb { display: grid; gap: 6px; } .kb div { display: flex; gap: 4px; justify-content: center; }
+.kb button { flex: 1 1 0; max-width: 64px; min-width: 0; min-height: 52px; padding: 0; border: 1px solid var(--sub); border-radius: 6px; background: #fff; font-size: 1.25rem; font-weight: 700; }
+.kb button:active { background: var(--green-soft); }
+textarea.low { min-height: 84px; height: 84px; resize: none; }
+.kb, .kb button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.kb .cand { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; background: var(--ground); border-radius: 8px; padding: 6px; }
+.cand p { grid-column: 1 / -1; min-height: 1.4em; padding: 0 6px; font-size: 1rem; color: var(--sub); overflow-wrap: anywhere; line-height: 1.4; }
+.kb .cand > div { justify-content: flex-start; overflow-x: auto; min-height: 52px; scrollbar-width: none; }
+.kb .cand button { flex: none; max-width: none; min-width: 48px; padding: 0 12px; white-space: nowrap; }
+.kb .cand.all > div { flex-wrap: wrap; overflow: hidden auto; max-height: 224px; }
+.kb .cand .more { width: 48px; align-self: start; padding: 0; font-size: 1rem; }
+.kb .w { flex-grow: 1.7; max-width: 100px; font-size: 1rem; } .kb .sp { flex-grow: 4; max-width: 260px; font-size: 1rem; }
+@media (max-height: 600px) { .kb button { min-height: 46px; } .kb .cand > div { min-height: 46px; } textarea.low { min-height: 64px; height: 64px; } }
 .mic.on { background: var(--red); border-color: var(--red); color: #fff; }
 
 #toast { position: fixed; left: 16px; right: 16px; bottom: 20px; margin: auto; max-width: 560px; background: var(--ink); color: #fff; padding: 14px 18px; border-radius: 10px; font-weight: 700; z-index: 9; }
