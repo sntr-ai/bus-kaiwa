@@ -116,7 +116,7 @@ function pax(q, body) {
 const ackBtns = () => `<button class="opt go" data-act="ack" data-v="ok">${tr(UI.ok)}</button>
   <button class="opt plain" data-act="ack" data-v="notOk">${tr(UI.notOk)}</button>`;
 
-const WAYS = `<button class="btn wide" data-act="add">コピペで入れる</button><button class="btn wide" data-act="importer">エクセルで入れる</button>`;
+const WAYS = `<button class="btn wide" data-act="add">コピペで入れる：おすすめ</button><button class="btn wide" data-act="importer">エクセルで入れる</button>`;
 
 // ---------- 画面 ----------
 const VIEWS = {
