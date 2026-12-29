@@ -121,7 +121,6 @@ label { display: grid; gap: 6px; font-weight: 700; }
 .count output { width: 1.6em; text-align: center; font-size: 2rem; font-variant-numeric: tabular-nums; }
 .yen { font-size: clamp(4rem, 24vw, 8rem); line-height: 1.1; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .break { text-align: center; font-size: 1.1rem; }
-.mic.on { background: var(--red); border-color: var(--red); color: #fff; }
 
 #toast { position: fixed; left: 16px; right: 16px; bottom: 20px; margin: auto; max-width: 560px; background: var(--ink); color: #fff; padding: 14px 18px; border-radius: 10px; font-weight: 700; z-index: 9; }
 #toast:empty { display: none; }

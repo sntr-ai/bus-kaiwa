@@ -1,7 +1,6 @@
 "use strict";
 const $app = document.getElementById("app");
-const LANGS = { en: { tag: "en", tr: "en", g: "en" },
-                zh: { tag: "zh-Hans", tr: "zh", g: "zh-CN" } };
+const LANGS = { en: { tag: "en" }, zh: { tag: "zh-Hans" } };
 
 // ---------- 状態 ----------
 let conf = { route: "free", pat: 0, ic: false, card: false, qr: false, fav: [], duty: "", recent: [] };
@@ -80,9 +79,6 @@ const calc = expr => expr.replace(/[×＋]$/, "").split("＋").reduce((sum, t) =
 const showExpr = expr => expr.replace(/\d+/g, yen).replace(/[×＋]/g, " $& ");
 
 // ---------- 画面の部品 ----------
-const ICON = {
-  mic: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
-};
 const seg = labels => `<div class="seg" role="group" aria-label="お客様の言語">${["both", "en", "zh"].map(l =>
   `<button data-act="lang" data-v="${l}" aria-pressed="${lang === l}">${labels[l]}</button>`).join("")}</div>`;
 const back = `<button class="btn small" data-act="home">戻る</button>`;
@@ -131,7 +127,6 @@ const VIEWS = {
     <section><h2>聞く</h2><div class="tiles">${PHRASES.filter(p => p.group === "ask" && usable(p)).map(p => tile(p.id)).join("")}</div></section>
     <section><h2>伝える</h2><div class="tiles">${tile("pad")}${tells(false)}</div>
       <details ${moreOpen ? "open" : ""}><summary>ほかの案内</summary><div class="tiles">${tells(true)}</div></details></section>
-    <button class="btn wide" data-act="crewTalk">${ICON.mic}自由に話す・入力する</button>
     <p class="note">必ず停車中に操作してください。<br>${DISCLAIMER}</p></div>`,
 
   duty: () => {
@@ -303,17 +298,6 @@ const VIEWS = {
       <button class="btn wide" data-act="padBack" lang="ja">金額を直す</button>${ackBtns()}`);
   },
 
-  crewTalk: () => `<div class="crew">${crewBar("自由に話す・入力する")}
-    <button class="btn mic wide" data-act="mic">${ICON.mic}<span>日本語で話す</span></button>
-    <p class="note">音声は、文字にするためにブラウザの提供元（GoogleやAppleなど）へ送られることがあります。送りたくない内容は、下の欄に入力してください。</p>
-    <label>伝えたいこと<textarea id="text" maxlength="500">${esc(view.text || "")}</textarea></label>
-    <button class="btn main wide" data-act="sendCrew">翻訳してお客様に見せる</button>
-    <p class="note" id="trnote">${"Translator" in self ? "初回は翻訳データの準備に時間がかかります。" : "この端末のブラウザは自動翻訳に対応していません。Google翻訳を開いて訳します。"}</p>
-    <div class="stack" id="glinks"></div></div>`,
-
-  custom: () => pax(view.q, ackBtns()),
-  busy: () => `<div class="crew">${crewBar("翻訳しています")}<div class="answer"><h1 id="prog">お待ちください</h1></div>
-    <p>原文：${esc(view.src)}</p>${view.links.map(([n, u]) => `<a class="btn wide" target="_blank" rel="noopener noreferrer" href="${esc(u)}">待たずにGoogle翻訳で開く${n}</a>`).join("")}</div>`,
 };
 
 function render(keep) {
@@ -323,73 +307,27 @@ function render(keep) {
   if (!keep) $app.querySelector("[tabindex='-1']")?.focus({ preventScroll: true });
 }
 function go(name, props = {}) {
-  stopMic();
   if (name !== root() && !history.state?.sub) history.pushState({ sub: 1 }, "");
   view = { name, ...props };
   render();
+  shown = performance.now();
 }
+// 素早く2回押したとき、2回目が次の画面のボタンに当たらないよう、画面が変わった直後の操作は受け付けない
+let shown = -Infinity;
+document.addEventListener("click", e => { if (e.isTrusted && performance.now() - shown < 350) { e.preventDefault(); e.stopPropagation(); } }, true);
 // 端末の「戻る」でもアプリを閉じず一覧へ戻す
-addEventListener("popstate", () => { go(root()); setAddr(); });
-const goHome = () => history.state?.sub ? history.back() : go(root());
+let leaving = -Infinity; // 戻る途中でもう一度戻ると、サイトの外へ出てしまう
+addEventListener("popstate", () => { leaving = -Infinity; go(root()); setAddr(); });
+const goHome = () => {
+  if (!history.state?.sub) return go(root());
+  if (performance.now() - leaving < 1000) return;
+  leaving = performance.now(); history.back();
+};
 
 let toastT;
 function toast(msg) {
   const t = document.getElementById("toast");
   t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.textContent = "", 5000);
-}
-
-// ---------- 音声入力 ----------
-let rec = null;
-function stopMic() { if (rec) { const r = rec; rec = null; r.onend = r.onresult = r.onerror = null; r.abort(); } }
-function mic(_, btn) {
-  const span = btn.querySelector("span");
-  if (rec) return rec.stop();
-  const SR = self.SpeechRecognition || self.webkitSpeechRecognition;
-  const fail = () => toast("聞き取れませんでした。もう一度話すか、入力してください");
-  if (!SR) return toast("この端末は音声入力に対応していません。入力してください");
-  // 翻訳データの準備はタップ直後にしか始められないため、ここで先に始める
-  langs().forEach(t => translator("ja", t)?.catch(() => {}));
-  const r = rec = new SR(), old = span.textContent;
-  r.lang = "ja-JP"; r.interimResults = true;
-  btn.classList.add("on"); span.textContent = "聞いています（押すと終了）";
-  r.onresult = e => { const t = document.getElementById("text"); if (t) t.value = view.text = [...e.results].map(x => x[0].transcript).join(""); };
-  r.onerror = e => { if (e.error !== "aborted") fail(); };
-  r.onend = () => { rec = null; btn.classList.remove("on"); span.textContent = old; };
-  try { r.start(); } catch { r.onend(); fail(); }
-}
-
-// ---------- 自由文の翻訳（ブラウザ内蔵の翻訳機能。無ければGoogle翻訳を開く） ----------
-const code = l => l === "ja" ? "ja" : LANGS[l].tr;
-const pool = {};
-function translator(from, to) {
-  if (!("Translator" in self)) return null;
-  const k = from + to;
-  return pool[k] ??= Translator.create({ sourceLanguage: code(from), targetLanguage: code(to), monitor(m) {
-    m.addEventListener("downloadprogress", e => { const p = document.getElementById("prog"); if (p && e.loaded < 1) p.textContent = `翻訳データを準備中 ${Math.round(e.loaded * 100)}%`; });
-  } }).catch(e => { delete pool[k]; throw e; });
-}
-async function translate(text, from, to) {
-  const t = translator(from, to);
-  if (!t) throw new Error("unsupported");
-  const limit = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 20000));
-  return Promise.race([t.then(x => x.translate(text)), limit]);
-}
-const gUrl = (text, from, to) => `https://translate.google.com/?op=translate&sl=${from === "ja" ? "ja" : LANGS[from].g}&tl=${to === "ja" ? "ja" : LANGS[to].g}&text=${encodeURIComponent(text)}`;
-
-async function sendCrew() {
-  const text = document.getElementById("text").value.trim();
-  if (!text) return toast("話すか、文字を入力してください");
-  const to = langs();
-  go("busy", { src: text, links: to.map(l => [l === "en" ? "（英語）" : "（中国語）", gUrl(text, "ja", l)]) }); const mine = view;
-  try {
-    const out = await Promise.all(to.map(l => translate(text, "ja", l)));
-    if (view === mine) go("custom", { q: { ja: text, ...Object.fromEntries(to.map((l, i) => [l, out[i]])) } });
-  } catch {
-    if (view !== mine) return;
-    go("crewTalk", { text });
-    document.getElementById("trnote").textContent = "自動翻訳できませんでした。下のボタンで翻訳を開いてください。";
-    document.getElementById("glinks").innerHTML = to.map(l => `<a class="btn wide" target="_blank" rel="noopener noreferrer" href="${esc(gUrl(text, "ja", l))}">Google翻訳で開く（${l === "en" ? "英語" : "中国語"}）</a>`).join("");
-  }
 }
 
 // ---------- 路線の登録 ----------
@@ -401,6 +339,17 @@ function storeData(d) {
   keepAddr();
   return true;
 }
+// 別のタブで登録・削除した路線を取り込む。古い一覧のまま登録すると、別のタブの分が消えてしまう
+function syncData() {
+  let d; try { d = JSON.parse(localStorage.getItem("bus-kaiwa-routes")); } catch {}
+  if (!d || JSON.stringify(d) === JSON.stringify(data)) return;
+  data = d; trip = newTrip();
+  if (conf.route !== "free" && !d.routes.some(r => r.id === conf.route)) resetDuty();
+  keepAddr();
+  if (["importer", "restore", "setup", "favEdit"].includes(view.name) || view.name === "add" && !view.edit) return; // 入力の途中なら、画面はそのまま
+  go(root()); toast("別のタブで変えた路線を取り込みました");
+}
+addEventListener("storage", e => { if (e.key === "bus-kaiwa-routes") syncData(); });
 // 路線が変わったら、乗務する路線を選び直す
 function resetDuty() { conf.route = "free"; conf.pat = 0; conf.duty = ""; trip = newTrip(); saveConf(); }
 async function readFile(file) {
@@ -701,18 +650,11 @@ const ACT = {
     if (add) { toDuty(); toast(add.some(unsure) ? "登録しました。英語表記を確かめてください" : "登録しました"); }
   },
   show: v => go("show", { id: v }),
-  crewTalk: () => go("crewTalk"),
-  mic, sendCrew,
-  lang: v => {
-    // 片方の言語だけで訳した自由文は、訳のある言語にしか切り替えない
-    if (view.name === "custom" && v !== "both" && !view.q[v]) return toast("この文はもう一方の言語に訳していません");
-    stopMic();
-    lang = v; render(true);
-  },
+  lang: v => { lang = v; render(true); },
   reset: () => { trip = newTrip(); lang = "both"; view.name === root() ? render() : goHome(); },
   pad: () => go("pad", { expr: "", edit: false }),
-  padBack: () => go("pad", { expr: view.expr }),
-  fare: () => go("fare", { expr: view.expr }),
+  padBack: () => go("pad", { expr: view.expr, closed: view.closed }),
+  fare: () => go("fare", { expr: view.expr, closed: view.closed }),
   key: v => {
     const e = view.expr, op = v === "×" || v === "＋";
     if (v === "全部消す") view.expr = "";
@@ -732,7 +674,7 @@ const ACT = {
   memoEdit: () => { trip.adult ??= 1; view.edit = !view.edit; render(true); },
   memo: (v, b) => { const k = b.dataset.k; trip[k] = Math.min(99, Math.max(0, trip[k] + +v)); render(true); },
   add: () => { go("add"); document.getElementById("paste").focus({ preventScroll: true }); },
-  edit: v => { trip = newTrip(); go("add", { edit: v }); for (const s of routes().find(r => r.id === v).stops) addLine(s.ja, false, s); },
+  edit: v => { go("add", { edit: v }); for (const s of routes().find(r => r.id === v).stops) addLine(s.ja, false, s); },
   paste: pasteList, copyAsk,
   names: v => openNames(v),
   free: () => { conf.route = "free"; conf.duty = today(); trip = newTrip(); lang = "both"; saveConf(); goHome(); },
@@ -790,6 +732,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
+  syncData();
   if (view.name === "home" && !onDuty() && tripEmpty()) go("duty"); // 日が変わったら路線を選び直す
 });
 if (history.state?.sub) history.replaceState(null, ""); // 再読み込みのあとは一覧から始める
