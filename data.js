@@ -69,15 +69,8 @@ const UI = {
   done: { en: "Done", zh: "确定" },
   noTicket: { en: "I don't have a ticket", zh: "我没有号码券" },
   dontKnow: { ja: "わからない", en: "I don't know", zh: "不知道" },
-  other: { en: "Speak or type", zh: "说话或打字" },
   ok: { ja: "わかりました", en: "OK, I understand", zh: "明白了" },
   notOk: { ja: "わかりません", en: "I don't understand", zh: "我不明白" },
-  talkQ: { ja: "お話しください。", en: "Tell the driver", zh: "请告诉司机" },
-  send: { en: "Show the driver", zh: "给司机看" },
-  typeHere: { en: "Type in English", zh: "用拼音打字" },
-  listening: { en: "Listening… tap to stop", zh: "正在听…点按停止" },
-  micNote: { en: "Your voice may be sent to your browser's provider (such as Google or Apple) to be turned into text. You can type instead.", zh: "语音可能会发送给浏览器提供商（如谷歌、苹果）以转换为文字。您也可以打字。" },
-  micFail: { en: "Could not hear you. Try again, or type.", zh: "没有听清，请重试或打字。" },
   total: { ja: "お支払いは合計この金額です。", en: "Please pay this amount in total.", zh: "请支付以下总金额。" },
 };
 

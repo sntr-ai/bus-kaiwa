@@ -1,7 +1,7 @@
 "use strict";
 const $app = document.getElementById("app");
-const LANGS = { en: { tag: "en", voice: "en-US", tr: "en", g: "en", name: "English" },
-                zh: { tag: "zh-Hans", voice: "zh-CN", tr: "zh", g: "zh-CN", name: "中文" } };
+const LANGS = { en: { tag: "en", tr: "en", g: "en" },
+                zh: { tag: "zh-Hans", tr: "zh", g: "zh-CN" } };
 
 // ---------- 状態 ----------
 let conf = { route: "free", pat: 0, ic: false, card: false, qr: false, fav: [], duty: "", recent: [] };
@@ -113,31 +113,8 @@ function pax(q, body) {
     <div class="q" tabindex="-1">${langs().filter(l => q[l]).map(l => `<div><p lang="${LANGS[l].tag}">${esc(q[l])}</p></div>`).join("")}</div>
     <p class="jp">${esc(q.ja)}</p></section><section class="body">${body}</section></div>`;
 }
-// お客様用のキーボード。乗務員のスマホに英語や中国語のキーボードがなくても打てるように、画面の中に出す。
-// 中国語はピンインで打ち、出てきた候補から漢字を選ぶ（pinyin.js）
-const keyboard = () => { const zh = view.kb === "zh"; return `<div class="kb" lang="${zh ? "zh-Hans" : "en"}">${zh ? `<div class="cand" id="cand"></div>` : ""}${
-  ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm'", zh ? "，。？" : ",.?"].map((row, i) => `<div>${[...row].map(c => `<button data-act="key1" data-v="${esc(c)}">${esc(c)}</button>`).join("")}${
-  i === 3 ? `<button class="w" data-act="key1" data-v="⌫" aria-label="Delete">⌫</button>` : i === 4 ? `<button class="sp" data-act="key1" data-v=" ">${zh ? "空格" : "space"}</button><button class="w" data-act="key1" data-v="clear">${zh ? "清空" : "clear"}</button>${lang === "en" ? "" : `<button class="w" data-act="kbOpen" data-v="${zh ? "en" : "zh"}">${zh ? "ABC" : "拼音"}</button>`}` : ""}</div>`).join("")}</div>`; };
-const kbButtons = () => langs().map(l => `<button class="opt plain" data-act="kbOpen" data-v="${l}" lang="${LANGS[l].tag}">${UI.typeHere[l]}</button>`).join("");
-// 打ちかけのピンインと、漢字の候補
-function drawCand() {
-  const box = document.getElementById("cand"); if (!box) return;
-  const list = Pinyin.candidates(view.py || "");
-  box.classList.toggle("all", !!view.candAll);
-  box.innerHTML = `<p>${esc(view.py || "") || (Pinyin.ready() ? "请输入拼音，再选汉字" : "正在加载词库…")}</p><div>${list.slice(0, view.candAll ? 80 : 20).map(([w], i) => `<button data-act="pick" data-v="${i}">${w}</button>`).join("")}</div>${
-    list.length > 3 ? `<button class="more" data-act="candAll" aria-expanded="${!!view.candAll}" aria-label="更多">${view.candAll ? "▲" : "▼"}</button>` : ""}`;
-}
-function setText(v) { const t = document.getElementById("text"); view.text = v.slice(0, 500); t.value = view.text; t.scrollTop = t.scrollHeight; }
-function pickCand(i) {
-  const c = Pinyin.candidates(view.py || "")[i]; if (!c) return false;
-  setText((view.text || "") + c[0]); view.py = view.py.slice(c[1]).replace(/^'+/, ""); view.candAll = false;
-  return true;
-}
-// 打ちかけのピンインを、先頭の候補で決めてしまう。漢字にならないものは、そのまま残す
-function endPinyin() { while (view.py && pickCand(0)); if (view.py) { setText((view.text || "") + view.py); view.py = ""; } }
-const otherBtn = () => `<button class="opt plain" data-act="talk">${tr(UI.other)}</button>`;
 const ackBtns = () => `<button class="opt go" data-act="ack" data-v="ok">${tr(UI.ok)}</button>
-  <button class="opt plain" data-act="ack" data-v="notOk">${tr(UI.notOk)}</button>${otherBtn()}`;
+  <button class="opt plain" data-act="ack" data-v="notOk">${tr(UI.notOk)}</button>`;
 
 const WAYS = `<button class="btn wide" data-act="add">コピペで入れる</button><button class="btn wide" data-act="importer">エクセルで入れる</button>`;
 
@@ -275,31 +252,29 @@ const VIEWS = {
     const p = phrase(view.id);
     if (p.type === "tell") return pax(p, ackBtns());
     if (p.type === "choice") return pax(p, p.options.map((o, i) =>
-      `<button class="opt ${o.urgent ? "urgent" : ""}" data-act="choose" data-v="${i}">${tr(o)}</button>`).join("") + otherBtn());
+      `<button class="opt ${o.urgent ? "urgent" : ""}" data-act="choose" data-v="${i}">${tr(o)}</button>`).join(""));
     if (p.type === "people") {
       const n = view.n ??= { adult: trip.adult ?? 1, child: trip.child };
       return pax(p, ["adult", "child"].map(k => `<div class="count"><span class="two">${langs().map(l =>
         `<span lang="${LANGS[l].tag}">${UI[k][l]} <small>${UI[k][l === "en" ? "noteEn" : "noteZh"]}</small></span>`).join("")}</span>
         <button data-act="count" data-k="${k}" data-v="-1" aria-label="${UI[k].en} −1" ${n[k] < 1 ? "disabled" : ""}>−</button><output>${n[k]}</output>
         <button data-act="count" data-k="${k}" data-v="1" aria-label="${UI[k].en} +1" ${n[k] > 98 ? "disabled" : ""}>＋</button></div>`).join("") +
-        `<button class="opt go" data-act="people" ${n.adult + n.child ? "" : "disabled"}>${tr(UI.done)}</button>${otherBtn()}`);
+        `<button class="opt go" data-act="people" ${n.adult + n.child ? "" : "disabled"}>${tr(UI.done)}</button>`);
     }
     if (p.type === "ticket") return pax(p, `<output class="num" aria-live="polite">${esc(view.num || "") || "&nbsp;"}</output>
       <div class="pad3">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0"].map(k => `<button class="btn" data-act="num" data-v="${k}" ${k === "⌫" ? 'aria-label="Delete"' : ""}>${k}</button>`).join("")}</div>
-      <button class="opt go" data-act="ticket" ${view.num ? "" : "disabled"}>${tr(UI.done)}</button><button class="opt plain" data-act="noTicket">${tr(UI.noTicket)}</button>${otherBtn()}`);
+      <button class="opt go" data-act="ticket" ${view.num ? "" : "disabled"}>${tr(UI.done)}</button><button class="opt plain" data-act="noTicket">${tr(UI.noTicket)}</button>`);
     // 停留所の一覧。訳がなく日本語名のまま出すところは、バス停の表示と見比べられるよう日本語の字形にする
     const from = p.type === "alight" ? (trip.board ?? 0) + 1 : 0;
     const to = p.type === "board" ? stops().length - 2 : stops().length - 1;
     return pax(p, `<ul class="stops">${stops().map((s, i) => i < from || i > to ? "" : `<li><button data-act="stop" data-v="${i}"><span class="two">${langs().map(l =>
         `<span lang="${s[l] === s.ja ? "ja" : LANGS[l].tag}">${esc(s[l])}</span>`).join("")}</span>${s.zh === s.ja && lang !== "en" ? "" : `<small lang="ja">${esc(s.ja)}</small>`}</button></li>`).join("")}</ul>
-      <button class="opt plain" data-act="ack" data-v="dontKnow">${tr(UI.dontKnow)}</button>${otherBtn()}`);
+      <button class="opt plain" data-act="ack" data-v="dontKnow">${tr(UI.dontKnow)}</button>`);
   },
 
   // お客様の回答を乗務員に日本語で見せる
   result: () => `<div class="crew">${crewBar("お客様の回答")}
     <div class="answer ${view.urgent ? "urgent" : ""}"><p>${esc(view.q)}</p><h1>${esc(view.text)}</h1></div>
-    ${view.src ? `<p class="note">原文：<span lang="${LANGS[view.srcLang].tag}">${esc(view.src)}</span></p>` : ""}
-    ${view.google ? `<a class="btn main wide" target="_blank" rel="noopener noreferrer" href="${esc(view.google)}">Google翻訳で開く</a>` : ""}
     ${view.next?.length ? `<section class="stack"><h2 style="margin:0">次の操作</h2>${view.next.map(id =>
       `<button class="btn ${trip.adult === null ? "main" : ""} wide" data-act="show" data-v="${id}">${esc(phrase(id).label)}</button>`).join("")}</section>` : ""}
     ${tripCard()}
@@ -326,14 +301,8 @@ const VIEWS = {
       <button class="btn wide" data-act="padBack" lang="ja">金額を直す</button>${ackBtns()}`);
   },
 
-  talk: () => pax(UI.talkQ, `${langs().map(l => `<button class="btn mic wide" data-act="mic" data-v="${l}" lang="${LANGS[l].tag}">${ICON.mic}<span>${LANGS[l].name}</span></button>`).join("")}
-    <div class="note">${tr(UI.micNote)}</div>
-    <textarea id="text" class="${view.kb ? "low" : ""}" readonly aria-label="Your message">${esc(view.text || "")}</textarea>
-    ${view.kb ? keyboard() : kbButtons()}
-    <button class="opt go" data-act="sendTalk">${tr(UI.send)}</button>`),
-
   crewTalk: () => `<div class="crew">${crewBar("自由に話す・入力する")}
-    <button class="btn mic wide" data-act="mic" data-v="ja">${ICON.mic}<span>日本語で話す</span></button>
+    <button class="btn mic wide" data-act="mic">${ICON.mic}<span>日本語で話す</span></button>
     <p class="note">音声は、文字にするためにブラウザの提供元（GoogleやAppleなど）へ送られることがあります。送りたくない内容は、下の欄に入力してください。</p>
     <label>伝えたいこと<textarea id="text" maxlength="500">${esc(view.text || "")}</textarea></label>
     <button class="btn main wide" data-act="sendCrew">翻訳してお客様に見せる</button>
@@ -349,7 +318,6 @@ function render(keep) {
   const y = scrollY;
   $app.innerHTML = VIEWS[view.name]();
   scrollTo(0, keep ? y : 0);
-  drawCand();
   if (!keep) $app.querySelector("[tabindex='-1']")?.focus({ preventScroll: true });
 }
 function go(name, props = {}) {
@@ -371,18 +339,17 @@ function toast(msg) {
 // ---------- 音声入力 ----------
 let rec = null;
 function stopMic() { if (rec) { const r = rec; rec = null; r.onend = r.onresult = r.onerror = null; r.abort(); } }
-function mic(l, btn) {
+function mic(_, btn) {
   const span = btn.querySelector("span");
   if (rec) return rec.stop();
   const SR = self.SpeechRecognition || self.webkitSpeechRecognition;
-  const fail = () => toast(l === "ja" ? "聞き取れませんでした。もう一度話すか、入力してください" : UI.micFail[l]);
-  if (!SR) return toast(l === "ja" ? "この端末は音声入力に対応していません。入力してください" : { en: "Voice input is not available. Please type.", zh: "无法使用语音输入，请打字。" }[l]);
+  const fail = () => toast("聞き取れませんでした。もう一度話すか、入力してください");
+  if (!SR) return toast("この端末は音声入力に対応していません。入力してください");
   // 翻訳データの準備はタップ直後にしか始められないため、ここで先に始める
-  (l === "ja" ? langs().map(t => ["ja", t]) : [[l, "ja"]]).forEach(([a, b]) => translator(a, b)?.catch(() => {}));
+  langs().forEach(t => translator("ja", t)?.catch(() => {}));
   const r = rec = new SR(), old = span.textContent;
-  r.lang = l === "ja" ? "ja-JP" : LANGS[l].voice; r.interimResults = true;
-  if (l !== "ja") view.srcLang = l;
-  btn.classList.add("on"); span.textContent = l === "ja" ? "聞いています（押すと終了）" : UI.listening[l];
+  r.lang = "ja-JP"; r.interimResults = true;
+  btn.classList.add("on"); span.textContent = "聞いています（押すと終了）";
   r.onresult = e => { const t = document.getElementById("text"); if (t) t.value = view.text = [...e.results].map(x => x[0].transcript).join(""); };
   r.onerror = e => { if (e.error !== "aborted") fail(); };
   r.onend = () => { rec = null; btn.classList.remove("on"); span.textContent = old; };
@@ -407,18 +374,6 @@ async function translate(text, from, to) {
 }
 const gUrl = (text, from, to) => `https://translate.google.com/?op=translate&sl=${from === "ja" ? "ja" : LANGS[from].g}&tl=${to === "ja" ? "ja" : LANGS[to].g}&text=${encodeURIComponent(text)}`;
 
-async function sendTalk() {
-  endPinyin();
-  const text = document.getElementById("text").value.trim();
-  if (!text) return toast("Speak or type first / 请先说话或打字");
-  const from = /[\u4e00-\u9fff]/.test(text) ? "zh" : "en"; // 中国語の画面でも、英語で打つことがある
-  const base = { q: "お客様から", src: text, srcLang: from, from: view.from };
-  go("busy", { src: text, links: [["", gUrl(text, from, "ja")]] }); const mine = view;
-  let res;
-  try { res = { ...base, text: await translate(text, from, "ja") }; }
-  catch { res = { ...base, text: "自動翻訳できませんでした", google: gUrl(text, from, "ja") }; }
-  if (view === mine) go("result", res);
-}
 async function sendCrew() {
   const text = document.getElementById("text").value.trim();
   if (!text) return toast("話すか、文字を入力してください");
@@ -745,38 +700,11 @@ const ACT = {
   },
   show: v => go("show", { id: v }),
   crewTalk: () => go("crewTalk"),
-  talk: () => go("talk", { from: view.id }),
-  mic, sendTalk, sendCrew,
-  kbOpen: v => {
-    view.text = document.getElementById("text").value; endPinyin();
-    view.kb = v; render(true);
-    document.getElementById("text").scrollIntoView({ block: "start" });
-    if (v !== "zh" || Pinyin.ready()) return;
-    const mine = view;
-    Pinyin.load().then(() => { if (view === mine) drawCand(); }).catch(() => {
-      if (view !== mine) return;
-      view.kb = "en"; view.py = ""; render(true); toast("无法加载中文键盘，请用英文输入");
-    });
-  },
-  key1: v => {
-    view.text = document.getElementById("text").value;
-    if (rec) { stopMic(); render(true); } // 聞き取りの結果で、打った文字が消えないようにする
-    const py = view.py || "";
-    view.candAll = false;
-    if (v === "clear") { view.py = ""; setText(""); }
-    else if (v === "⌫") { if (py) view.py = py.slice(0, -1); else setText([...view.text].slice(0, -1).join("")); }
-    else if (view.kb === "zh" && (/[a-z]/.test(v) || (v === "'" && py))) { if (py.length < 60) view.py = py + v; }
-    else if (v === " " && py) pickCand(0); // 空白は、先頭の候補を選ぶ
-    else { endPinyin(); setText(view.text + v); }
-    drawCand();
-  },
-  pick: v => { pickCand(+v); drawCand(); },
-  candAll: () => { view.candAll = !view.candAll; drawCand(); },
+  mic, sendCrew,
   lang: v => {
     // 片方の言語だけで訳した自由文は、訳のある言語にしか切り替えない
     if (view.name === "custom" && v !== "both" && !view.q[v]) return toast("この文はもう一方の言語に訳していません");
     stopMic();
-    const t = document.getElementById("text"); if (t) view.text = t.value;
     lang = v; render(true);
   },
   reset: () => { trip = newTrip(); lang = "both"; view.name === root() ? render() : goHome(); },
