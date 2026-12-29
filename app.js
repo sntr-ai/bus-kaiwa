@@ -112,7 +112,7 @@ function pax(q, body) {
 const ackBtns = () => `<button class="opt go" data-act="ack" data-v="ok">${tr(UI.ok)}</button>
   <button class="opt plain" data-act="ack" data-v="notOk">${tr(UI.notOk)}</button>`;
 
-const ways = main => `<button class="btn ${main ? "main" : ""} wide" data-act="add">コピペで入れる：おすすめ</button><button class="btn wide" data-act="importer">エクセルで入れる</button>`;
+const ways = main => `<button class="btn ${main ? "main" : ""} wide" data-act="add">コピペで入れる：おすすめ</button><p class="or">または</p><button class="btn wide" data-act="importer">エクセルで入れる</button>`;
 
 // 支払い方法を一度でも決めたか。決めないと「現金だけ」と案内してしまうので、最初に選んでもらう
 const paid = () => conf.paid || Object.keys(PAYS).some(k => conf[k]);
@@ -156,7 +156,7 @@ const VIEWS = {
     ${onDuty() ? `<button class="btn wide" data-act="endDuty">今日の乗務を終える</button>` : ""}
     ${rs.length ? `<button class="btn wide" data-act="routes">登録した路線の一覧・追加</button><button class="btn wide" data-act="free">路線を選ばずに始める</button>` : `<button class="btn wide" data-act="routes">保存用URLから路線を戻す</button>`}
     ${rs.length ? `<button class="btn wide" data-act="setup">設定</button>` : ""}
-    ${rs.length ? "" : `<section class="short"><h2>使い方がわかっている方の近道</h2><button class="btn wide" data-act="free">準備をせずに始める</button><p class="note">停留所は聞けません。整理券の番号を聞き、運賃表示を見て計算します。</p></section>`}
+    ${rs.length ? "" : `<button class="btn wide" data-act="free">準備をせずに始める</button>`}
     <p class="note">${data.savedAt ? `路線データ：${esc(data.savedAt)}に登録（自動で保存しています）<br>` : ""}${DISCLAIMER}</p></div>`;
   },
 
