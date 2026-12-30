@@ -86,7 +86,10 @@ async function readXlsx(buf) {
 //   縦の表：1行に1停留所（番号・路線名・停留所名の列）
 //   列が路線：1列に1路線で、停留所が下に並ぶ　／　行が路線：1行に1路線で、停留所が右に並ぶ
 //   シートが路線：路線ごとにシートや枠が分かれ、停留所だけが並ぶ（時刻表など）
-const clean = v => String(v ?? "").replace(/\s+/g, " ").trim();
+// 見えない文字（幅のない文字、並び順を変える文字、字形を選ぶ文字、タグ文字など）を取り除く。貼り付けた文やURLに紛れ込む
+const HIDDEN = /[\u{AD}\u{34F}\u{61C}\u{115F}\u{1160}\u{17B4}\u{17B5}\u{180B}-\u{180F}\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{206F}\u{2800}\u{3164}\u{FE00}-\u{FE0F}\u{FEFF}\u{FFA0}\u{E0000}-\u{E01EF}]/gu;
+const visible = v => String(v ?? "").replace(HIDDEN, "");
+const clean = v => visible(v).replace(/\s+/g, " ").trim();
 const key = v => clean(v).normalize("NFKC").replace(/\s/g, "");
 const LABELS = [
   ["skip", /^(停留所|バス停|標柱)(番号|コード|ID|No\.?)$/i],
@@ -115,7 +118,7 @@ const NOTE = /[。※]|^(備考|注意?|合計|計|所要時間|距離|運賃|�
 const isStop = t => { const k = key(t); return JA.test(k) && k.length <= 40 && !labelOf(k) && !NOTE.test(k) && !/^[\d:.()時分円km]+$/.test(k); };
 // 1つの欄に「A→B→C」とまとめて書かれていれば分ける。欄の中の改行は、3つ以上なら区切り、2つなら折り返しとみなす
 function stopsIn(v) {
-  const raw = String(v ?? "").trim(), lines = raw.split(/\r?\n/).map(clean).filter(Boolean);
+  const raw = visible(v).trim(), lines = raw.split(/\r?\n/).map(clean).filter(Boolean);
   const parts = lines.length > 2 ? lines : lines.join("").split(/\s*(?:→|⇒|➡|⇔|↔|、|，)\s*/);
   return parts.map(x => cleanStop(clean(x).replace(/^(?:[①-⑳]|\(?\d{1,3}[.)、::]|\(\d{1,3}\))\s*/, ""))).filter(isStop);
 }

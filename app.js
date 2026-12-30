@@ -399,6 +399,7 @@ function restoreLines(text) {
 }
 // 貼り付けた文 → 停留所。1行を1停留所とし、番号・記号・表の罫線などの飾りを外す
 function parsePaste(text) {
+  text = visible(text);
   const rows = [];
   for (const line of restoreLines(text.replace(/^[\s・]*[①-⑳㉑-㊿]\s*/gm, "")).split(/\r?\n/)) {
     if (/^\s*(?:```|[-*_=|:\s]*$)/.test(line)) continue; // 空行・区切り線・表の罫線
@@ -444,7 +445,7 @@ async function copyAsk() {
 }
 function pasteList() {
   const text = document.getElementById("paste").value, rows = parsePaste(text);
-  if (garbled(text)) return toast("文字化けしているようです。PDFではなく、別のところから写してください");
+  if (garbled(visible(text))) return toast("文字化けしているようです。PDFではなく、別のところから写してください");
   if (!rows.length) return toast("停留所の一覧を貼り付けてください");
   document.getElementById("lines").replaceChildren();
   for (const r of rows) addLine(r.ja, r.off, r);
@@ -485,10 +486,10 @@ const toDuty = () => onDuty() ? go("duty") : goHome();
 function saveRoute(f) {
   const old = view.edit && routes().find(r => r.id === view.edit);
   const list = inRow([...document.querySelectorAll("#lines .line:not(.off)")].map(d => {
-    const name = d.querySelector("input").value.trim();
+    const name = visible(d.querySelector("input").value).trim();
     return name === d.dataset.ja ? { ja: name, yomi: d.dataset.yomi, en: d.dataset.en } : { ja: name }; // 名前を直したら、付いていたよみは使わない
   }).filter(s => s.ja));
-  let r = { no: f.no.normalize("NFKC").trim(), ja: f.ja.trim() };
+  let r = { no: visible(f.no).normalize("NFKC").trim(), ja: visible(f.ja).trim() };
   if (!r.no) return toast("路線番号を入れてください");
   if (list.length < 2) return toast("停留所を2つ以上入れてください");
   r.stops = list.map(s => resolveStop(s, old?.stops));
@@ -510,7 +511,7 @@ function saveBook(form) {
   for (const d of form.querySelectorAll(".book")) {
     const el = n => d.querySelector(`[name=${n}]`);
     if (!el("on").checked) continue;
-    const r = { no: el("no").value.normalize("NFKC").trim(), ja: el("ja").value.trim() };
+    const r = { no: visible(el("no").value).normalize("NFKC").trim(), ja: visible(el("ja").value).trim() };
     const stop = msg => { el("no").focus(); toast(msg); };
     if (!r.no) return stop("路線番号を入れてください。登録しない路線は「登録する」を外してください");
     if (add.some(x => sameRoute(x, r))) return stop(`「${routeName(r)}」が2つあります。番号か路線名を変えてください`);
@@ -546,7 +547,7 @@ const tooBig = list => list.length > MAX.routes || list.some(r => r.stops.length
 async function unpackRoutes(code) {
   const bytes = Uint8Array.from(atob(code.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
   const list = JSON.parse(new TextDecoder().decode(await pump(bytes, new DecompressionStream("deflate-raw"), 5e6)));
-  const t = (v, n = 80) => typeof v === "string" ? v.trim().slice(0, n) : "";
+  const t = (v, n = 80) => typeof v === "string" ? visible(v).trim().slice(0, n) : "";
   const out = list.map(([no, ja, stops]) => ({ no: t(no, 8), ja: t(ja, 40), stops: stops.map(([ja, yomi, en, zh, ok]) => ({ ja: t(ja), yomi: t(yomi), en: t(en) || t(ja), zh: t(zh) || t(ja), ok: ok === 1 && !!t(en) })).filter(s => s.ja) }));
   if (!out.length || out.some(r => r.stops.length < 2)) throw new Error("empty");
   if (tooBig(out)) throw new Error("size");
@@ -615,7 +616,7 @@ function openNames(rid) {
   }).catch(() => status("よみを自動で入れられませんでした。ひらがなで入れてください。英語表記は自動で作ります。"));
 }
 function saveNames(form) {
-  const v = new Map([...form.querySelectorAll("[data-stop]")].map(d => [d.dataset.stop, { yomi: d.querySelector("[name=yomi]").value.trim(), en: d.querySelector("[name=en]").value.trim() }]));
+  const v = new Map([...form.querySelectorAll("[data-stop]")].map(d => [d.dataset.stop, { yomi: visible(d.querySelector("[name=yomi]").value).trim(), en: visible(d.querySelector("[name=en]").value).trim() }]));
   const bad = [...v.values()].filter(x => !x.en || JA.test(x.en)).length;
   // 同じ名前の停留所は、ほかの路線の分もまとめて確認済みにする
   const list = routes().map(r => ({ ...r, stops: r.stops.map(s => { const x = v.get(s.ja); return !x ? s : !x.en || JA.test(x.en) ? { ...s, yomi: x.yomi, ok: false } : { ...s, ...x, ok: true }; }) }));
