@@ -20,8 +20,15 @@ button { font: inherit; font-weight: 700; color: inherit; cursor: pointer; touch
 [hidden] { display: none !important; }
 :focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
 .in { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
-.cta { display: inline-flex; align-items: center; justify-content: center; min-height: 60px; padding: 8px 32px; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 700; text-decoration: none; }
-.cta:hover { background: #083a7a; }
+/* 「会話ボードを使う」。道路の標識と同じ、内側に線のある板。青地の上では白い板、白地の上では青い板 */
+.push { --board: var(--blue); --mark: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 16px; min-height: 72px; padding: 12px 32px; border: 4px solid var(--board); border-radius: 12px; background: var(--board); box-shadow: inset 0 0 0 2px var(--mark); color: var(--mark); font-size: 1.17rem; font-weight: 700; line-height: 1.4; text-decoration: none; touch-action: manipulation; }
+.hero .push, .about .push { --board: #fff; --mark: var(--blue); }
+.push svg { flex: none; width: 1.3em; transition: transform .2s; }
+.push:hover svg { transform: translateX(6px); }
+.push:hover { --board: #083a7a; } .hero .push:hover, .about .push:hover { --board: #dbe7f6; }
+.push.float { position: fixed; right: 16px; bottom: 16px; z-index: 2; gap: 10px; min-height: 56px; padding: 8px 18px; border-width: 3px; font-size: .89rem; outline: 2px solid #fff; box-shadow: inset 0 0 0 2px var(--mark), 0 4px 16px #0004; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s; }
+.push.float.on { visibility: visible; opacity: 1; }
+.push.float:focus-visible { outline: 4px solid var(--ink); }
 .fine { font-size: .83rem; }
 
 /* ---- 最初の画面 ---- */
@@ -31,11 +38,9 @@ button { font: inherit; font-weight: 700; color: inherit; cursor: pointer; touch
 h1 { font-size: clamp(2.1rem, 5vw, 3.6rem); line-height: 1.2; }
 .sub { font-size: 1.17rem; font-weight: 700; margin-top: -8px; }
 .lead b { display: block; }
-.lead .cta, .about .cta { background: #fff; color: var(--blue); }
-.lead .cta:hover, .about .cta:hover { background: #dbe7f6; }
 h1 span { display: block; }
 .lead .fine { margin-top: -8px; }
-.go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .more { display: flex; align-items: center; min-height: 48px; color: #fff; font-weight: 700; text-underline-offset: 5px; }
 .demo { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 24px; align-items: end; }
 .picks { display: grid; gap: 8px; align-self: center; }
@@ -64,34 +69,81 @@ h1 span { display: block; }
 .koma p { margin-top: 12px; font-size: .89rem; font-weight: 700; line-height: 1.6; } .koma span { display: inline-block; }
 .koma li:last-child p { color: var(--blue); }
 
-/* ---- 一覧 ---- */
-.body { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 64px; padding-block: 72px 96px; }
-nav { position: sticky; top: 32px; align-self: start; display: grid; gap: 4px; margin-left: -16px; }
-nav a { min-height: 48px; display: flex; align-items: center; padding: 4px 16px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: .89rem; white-space: nowrap; }
-nav a:hover { background: var(--soft); }
-nav [aria-current] { background: var(--blue); color: #fff; font-weight: 700; }
-nav [aria-current]:hover { background: var(--blue); }
-main { display: grid; gap: 72px; }
-main section { scroll-margin-top: 32px; }
-h2 { font-size: 1.67rem; line-height: 1.4; }
-main h2 { width: fit-content; padding: 12px 28px; border: 3px solid var(--blue); border-radius: 10px; background: var(--blue); box-shadow: inset 0 0 0 2px #fff; color: #fff; font-size: 1.4rem; } /* 道路名の標識 */
-article { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto; gap: 8px 32px; align-items: start; padding-block: 24px; border-bottom: 1px solid var(--line); scroll-margin-top: 96px; }
-h3 { font-size: 1rem; line-height: 1.7; }
-.say { display: grid; gap: 8px; }
-.say [lang="en"] { font-size: 1.17rem; }
-.say [lang="zh-Hans"] { font-size: 1.06rem; color: var(--sub); }
-article button { min-height: 48px; padding: 4px 16px; border: 2px solid var(--blue); border-radius: 8px; background: #fff; color: var(--blue); font-size: .89rem; }
-article button:hover { background: var(--blue); color: #fff; }
-.answers { grid-column: 1 / -1; margin-top: 8px; padding: 16px 24px; border-radius: 8px; background: var(--soft); font-size: .89rem; }
-h4 { font-size: .83rem; font-weight: 400; color: var(--sub); }
-.answers li { display: grid; grid-template-columns: 5fr 6fr 6fr; gap: 0 24px; padding-block: 8px; }
-.answers b { font-weight: 400; }
+/* ---- 使っているところ ---- */
+.scene { padding-block: 72px; background: var(--soft); }
+.scene .in { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 48px; align-items: center; }
+.scene h2 { margin-bottom: 16px; }
+figure img { display: block; width: 100%; height: auto; border-radius: 12px; }
+figcaption { margin-top: 8px; font-size: .78rem; color: var(--sub); }
 
-/* 場面ごとの入口 */
-aside { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 24px; padding: 16px 16px 16px 24px; border-radius: 8px; background: var(--soft); }
-aside p { font-size: .89rem; } aside b { display: block; }
-aside a { flex: none; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 4px 20px; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 700; font-size: .89rem; text-decoration: none; }
-aside a:hover { background: #083a7a; }
+/* ---- 使い方 ---- */
+h2 { font-size: 1.67rem; line-height: 1.4; }
+h3 { font-size: 1rem; line-height: 1.7; }
+h2 span { display: inline-block; }
+.plate { display: inline-flex; align-items: center; justify-content: center; min-height: 72px; padding: 12px 32px; border: 2px solid var(--blue); border-radius: 12px; background: #fff; color: var(--blue); font-weight: 700; text-decoration: none; }
+.plate:hover { background: var(--soft); }
+.ready { padding-block: 72px; }
+.ready .in { display: grid; gap: 24px; justify-items: center; text-align: center; } .ready p { max-width: 40em; }
+.ready .go, .last { justify-content: center; }
+.change { display: block; border-top: 1px solid var(--line); } .change > div { padding-block: 16px; border-bottom: 1px solid var(--line); }
+.change dt { margin: 0; font-weight: 400; color: var(--sub); } .change dd { font-size: 1rem; font-weight: 700; color: var(--ink); word-break: auto-phrase; }
+.qa dt { font-size: 1rem; font-weight: 700; color: var(--ink); } .qa dd { font-size: .89rem; font-weight: 400; }
+.hero .plate { padding-inline: 24px; border-color: #fff; background: none; color: #fff; } .hero .plate:hover { background: #ffffff22; }
+.sign { width: fit-content; padding: 12px 28px; border: 3px solid var(--blue); border-radius: 10px; background: var(--blue); box-shadow: inset 0 0 0 2px #fff; color: #fff; font-size: 1.4rem; } /* 道路名の標識 */
+
+/* 使い方のページ */
+.guide .hero p { max-width: 34em; }
+.guide .hero .in { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; justify-items: start; padding-block: 32px 48px; }
+.guide .hero p a { display: inline-block; padding-block: 8px; min-height: 44px; color: #fff; font-weight: 700; }
+.guide nav { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; margin-block: 40px 72px; }
+.guide nav ol, .step ol { list-style: none; padding: 0; }
+.guide nav ol { display: grid; gap: 8px; margin-top: 8px; } .guide nav div:last-child ol { grid-template-columns: 1fr 1fr; }
+.guide nav a { display: flex; align-items: center; min-height: 56px; padding: 8px 16px; border: 2px solid var(--line); border-radius: 10px; color: var(--ink); text-decoration: none; }
+.guide nav a:hover { border-color: var(--blue); background: var(--soft); }
+.guide i { font-style: normal; } .guide nav i, .step li > i { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-right: 12px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 700; line-height: 1; }
+.step { margin-bottom: 96px; } .step > .in { display: grid; gap: 40px; }
+/* 見出しの帯。バスの部品の線画（bus-parts.cjs）を散らす。文字の下には敷かない */
+.band { position: relative; overflow: hidden; height: 220px; margin-bottom: 40px; background: var(--soft); --face: #fff; }
+.band .in { position: relative; display: flex; align-items: end; height: 100%; padding-bottom: 32px; }
+.sprite { position: absolute; width: 0; height: 0; }
+.part { position: absolute; right: var(--x); top: calc(var(--y) * var(--s, 1) * 1px); height: calc(var(--h) * var(--s, 1) * 1px); width: calc(var(--h) * var(--w) * var(--s, 1) * 1px); color: #5f8cc4; pointer-events: none; }
+.part.faint { color: #c3d5ea; --face: var(--soft); }
+symbol { overflow: hidden; } symbol * { fill: var(--face); stroke: currentColor; stroke-width: 1.5px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; } symbol [fill="none"] { fill: none; }
+symbol text { fill: currentColor; stroke: none; font-weight: 700; text-anchor: middle; } symbol .led { font-family: var(--en); font-weight: 400; } symbol .hole { fill: var(--hole, var(--soft)); }
+.shot .part { position: static; display: block; margin: 40px 40px 0 auto; --face: var(--soft); --hole: #fff; }
+.guide .hero .part { color: #ffffff8c; --face: #1c589f; --hole: var(--blue); }
+.shot { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 56px; align-items: start; }
+.shot img { border: 1px solid var(--line); } .shot figcaption { font-size: .83rem; }
+.shot h3 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); } .shot ol { margin-bottom: 32px; }
+.shot li { display: flex; padding-block: 16px; border-bottom: 1px solid var(--line); } .shot li p { font-size: .89rem; } .shot li b { display: block; font-size: 1rem; }
+.shot li > i { background: #c62828; } /* 画面の写真の番号と同じ色 */
+.last { margin-bottom: 40px; } .note { margin-bottom: 72px; text-align: center; color: var(--sub); }
+.ai ol { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; counter-reset: n; }
+.ai li { counter-increment: n; } .ai li p { font-size: .89rem; }
+.ai h4 { font-size: 1rem; } .ai h4::before { content: counter(n) "　"; color: var(--blue); }
+.ai .big { font-size: 1.5rem; line-height: 1.4; } .big span { display: inline-block; }
+.ai { width: 100%; display: grid; gap: 24px; padding: 40px; border-radius: 16px; background: var(--soft); }
+.ai .big { color: var(--blue); }
+.ai li { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 12px; }
+.pic { display: grid; gap: 8px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.pic i, .pic small, .pic code { display: block; font-style: normal; font-size: .78rem; line-height: 1.6; }
+.pic small { color: var(--sub); }
+.pic .btn { padding: 10px 8px; border-radius: 8px; background: var(--app); color: #fff; font-weight: 700; text-align: center; }
+.pic .ask { padding: 8px 12px; border-radius: 12px; background: var(--soft); }
+.pic code { font-family: inherit; padding: 8px 12px; border-radius: 8px; background: var(--ink); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pic .row { padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; }
+.check { padding-left: 16px; border-left: 4px solid var(--blue); font-size: .89rem; } .check b { display: block; }
+
+/* ---- よく使うフレーズ ---- */
+.words { padding-block: 72px; background: var(--soft); }
+.words > .in { display: grid; gap: 24px; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+article { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-content: start; align-items: start; padding: 20px 24px; border-radius: 12px; background: #fff; }
+.say { grid-column: 1; display: grid; gap: 4px; }
+.say [lang="en"] { font-size: 1.06rem; }
+.say [lang="zh-Hans"] { font-size: 1rem; color: var(--sub); }
+article button { grid-area: 1 / 2 / span 2; min-height: 48px; padding: 4px 16px; border: 2px solid var(--blue); border-radius: 8px; background: #fff; color: var(--blue); font-size: .89rem; }
+article button:hover { background: var(--blue); color: #fff; }
 
 /* ---- 自分の会社と路線に合わせる（動画） ---- */
 .about { background: var(--blue); color: #fff; padding-block: 72px; }
@@ -107,7 +159,7 @@ video { display: block; width: 100%; height: auto; border-radius: 16px; backgrou
 .hero :focus-visible, .about :focus-visible { outline-color: #fff; }
 
 /* ---- 注意。大事な順に並べる ---- */
-footer { padding-block: 56px 72px; }
+footer { padding-block: 56px 120px; }
 footer h2 { font-size: 1.17rem; margin-bottom: 24px; }
 dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
 dt { font-weight: 700; font-size: .89rem; line-height: 1.6; margin-bottom: 8px; }
@@ -129,26 +181,22 @@ body:has(dialog[open]) { overflow: hidden; }
   .lead { padding-block: 40px; } h1 { font-size: 3.4rem; }
   .phone { margin-top: 0; }
   .koma { padding-block: 48px; } .koma ol { grid-template-columns: 1fr 1fr; gap: 24px 12px; }
-  .body { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-block: 0 72px; }
-  nav { top: 0; z-index: 1; display: flex; gap: 8px; margin-inline: -24px; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-  nav a { flex: none; background: var(--soft); }
-  main section { scroll-margin-top: 104px; }
+  .scene .in { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .ai { padding: 32px 24px; } .ai ol { grid-template-columns: minmax(0, 1fr); gap: 32px; } .shot { grid-template-columns: 300px minmax(0, 1fr); gap: 32px; } .ai li { display: block; } .ai li p { margin: 4px 0 12px; } .cards { grid-template-columns: minmax(0, 1fr); }
   .about .in { grid-template-columns: 300px minmax(0, 1fr); gap: 40px; } .fit li { grid-template-columns: minmax(0, 1fr); }
   dl { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
 @media (max-width: 640px) {
   .in { padding-inline: 20px; }
-  nav { margin-inline: -20px; padding-inline: 20px; }
   h1 { font-size: clamp(2rem, 12vw, 3.6rem); } .sub { font-size: 1rem; } .picks button { padding-inline: 12px; font-size: .83rem; }
-  .lead { gap: 20px; } .go { width: 100%; justify-content: center; } .lead .cta { width: 100%; }
+  .lead { gap: 20px; } .go { width: 100%; justify-content: center; } .push:not(.float) { width: 100%; }
   .demo { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .picks { grid-template-columns: 1fr 1fr; width: 100%; } .picks p { grid-column: 1 / -1; margin: 0; }
-  .phone { grid-column: 1; justify-self: center; width: 100%; max-width: 320px; height: 400px; }
+  .phone { grid-column: 1; justify-self: center; width: 100%; max-width: 320px; height: 340px; }
   .screen { padding: 32px 20px 20px; }
-  article { grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; }
-  .say { grid-column: 1 / -1; grid-row: 2; }
-  .answers { padding: 16px; } .answers li { grid-template-columns: 1fr 1fr; gap: 0 16px; padding-block: 10px; } .answers b { grid-column: 1 / -1; }
-aside { flex-direction: column; align-items: stretch; padding: 16px; }
-  .about { padding-block: 56px; } .about .in { grid-template-columns: minmax(0, 1fr); gap: 24px; } .fit { display: contents; } .fit h2, .fit > p:not(.fine) { order: -1; } video { max-width: 320px; margin-inline: auto; } .about .cta { width: 100%; }
+  .band { height: 216px; --s: .64; } .band .in { padding-bottom: 20px; } .band .faint, .shot .part, .guide .hero .part { display: none; }
+  .guide nav { grid-template-columns: minmax(0, 1fr); margin-bottom: 56px; } .guide nav div:last-child ol, .shot { grid-template-columns: minmax(0, 1fr); } .shot figure { max-width: 320px; margin-inline: auto; } .step { margin-bottom: 72px; } .plate { width: 100%; }
+  .ready, .words, .scene { padding-block: 56px; } .ai { padding: 28px 16px; } article { padding: 16px; } .say { grid-column: 1 / -1; } article button { grid-area: 1 / 2; }
+  .about { padding-block: 56px; } .about .in { grid-template-columns: minmax(0, 1fr); gap: 24px; } .fit { display: contents; } .fit h2, .fit > p:not(.fine) { order: -1; } video { max-width: 320px; margin-inline: auto; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

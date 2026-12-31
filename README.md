@@ -8,7 +8,9 @@
 
 公開版：https://bus-kaiwa.vercel.app
 
-使える表現の一覧：[バスの接客で使う英語・中国語フレーズ一覧](https://bus-kaiwa.vercel.app/phrases.html)
+できることと動画：[紹介ページ](https://bus-kaiwa.vercel.app/phrases.html)
+
+画面つきの説明：[使い方](https://bus-kaiwa.vercel.app/guide.html)
 
 ## バス運転士・バス会社の方へ
 
@@ -66,7 +68,7 @@ AIの一覧には、実在しない停留所や順番の間違いが混ざるこ
 
 ## 表現を直すとき
 
-表現は `data.js` にあります。直したら `node make-phrases.cjs` を実行すると、一覧のページ（`phrases.html`）と `sitemap.xml` も新しくなります。
+表現は `data.js` にあります。直したら `node make-phrases.cjs` を実行すると、紹介ページ（`phrases.html`）、使い方のページ（`guide.html`）、`sitemap.xml` も新しくなります。
 
 ## 利用条件
 

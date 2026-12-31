@@ -43,15 +43,11 @@
     for (const c of chapters) c === now ? c.b.setAttribute("aria-current", "true") : c.b.removeAttribute("aria-current");
   };
 
-  // 今見ている場面に印を付ける
-  const nav = $("nav"), links = new Map($$("nav a").map(a => [a.hash.slice(1), a]));
+  // 大きい「使う」が画面にないときだけ、右下に小さい「使う」を出す
+  const float = $(".push.float"), big = new Set();
   const seen = new IntersectionObserver(es => {
-    for (const e of es) if (e.isIntersecting) {
-      for (const a of links.values()) a.removeAttribute("aria-current");
-      const a = links.get(e.target.id);
-      a.setAttribute("aria-current", "true");
-      nav.scrollTo({ left: a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2 });
-    }
-  }, { rootMargin: "-25% 0px -70%" });
-  for (const s of $$("main section")) seen.observe(s);
+    for (const e of es) big[e.isIntersecting ? "add" : "delete"](e.target);
+    float.classList.toggle("on", !big.size);
+  });
+  for (const b of $$(".push:not(.float)")) seen.observe(b);
 }
