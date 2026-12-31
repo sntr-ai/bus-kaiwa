@@ -6,11 +6,11 @@
 
 個人が作ったもので、**バス会社の公式アプリではありません**。路線データは含んでいません。
 
-公開版：https://bus-kaiwa.vercel.app
+会話ボード（公開版）：https://bus-kaiwa.vercel.app
 
-できることと動画：[紹介ページ](https://bus-kaiwa.vercel.app/phrases.html)
+紹介ページ（できることと動画）：https://bus-kaiwa.vercel.app/phrases.html
 
-画面つきの説明：[使い方](https://bus-kaiwa.vercel.app/guide.html)
+使い方（画面つきの説明）：https://bus-kaiwa.vercel.app/guide.html
 
 ## バス運転士・バス会社の方へ
 
