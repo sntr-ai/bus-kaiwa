@@ -1,5 +1,6 @@
 /* 紹介ページ（phrases.html）
    文字：15 / 18 / 21 / 30 / 大見出し。太字は見出し・日本語の文・ボタンだけ
+   色：道路の案内標識にならい、緑地に白文字。黄色は動画の再生中の場面を示すときだけ
    余白：8の倍数。関係の近いもの8〜16、行の間24、章の間72〜96 */
 :root {
   --ink: #14211b; --sub: #4b5a52; --line: #d5dcd7; --green: #0b5a3c; --soft: #eef4f0; --amber: #ffc526;
@@ -24,23 +25,25 @@ button { font: inherit; font-weight: 700; color: inherit; cursor: pointer; touch
 .fine { font-size: .83rem; }
 
 /* ---- 最初の画面 ---- */
-.hero { background: var(--amber); overflow: hidden; }
+.hero { background: var(--green); color: #fff; overflow: hidden; }
 .hero .in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 48px; }
 .lead { padding-block: 72px; display: grid; gap: 24px; align-content: center; justify-items: start; }
 h1 { font-size: clamp(2.1rem, 5vw, 3.6rem); line-height: 1.2; }
 .sub { font-size: 1.17rem; font-weight: 700; margin-top: -8px; }
 .lead b { display: block; }
+.lead .cta, .about .cta { background: #fff; color: var(--green); }
+.lead .cta:hover, .about .cta:hover { background: #dcebe2; }
 h1 span { display: block; }
 .lead .fine { margin-top: -8px; }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
-.more { display: flex; align-items: center; min-height: 48px; color: var(--ink); font-weight: 700; text-underline-offset: 5px; }
+.more { display: flex; align-items: center; min-height: 48px; color: #fff; font-weight: 700; text-underline-offset: 5px; }
 .demo { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 24px; align-items: end; }
 .picks { display: grid; gap: 8px; align-self: center; }
 .picks p { font-size: .83rem; margin-bottom: 8px; }
-.picks button { min-height: 56px; padding: 8px 16px; border: 2px solid var(--ink); border-radius: 8px; background: none; text-align: left; line-height: 1.4; font-size: .89rem; }
-.picks button:hover { background: #ffd666; }
-.picks [aria-pressed="true"] { background: var(--ink); color: #fff; }
-.phone { grid-column: 2; margin-top: 56px; height: 440px; padding: 12px 12px 0; border-radius: 40px 40px 0 0; background: var(--ink); }
+.picks button { min-height: 56px; padding: 8px 16px; border: 2px solid #ffffffb3; border-radius: 8px; background: none; text-align: left; line-height: 1.4; font-size: .89rem; }
+.picks button:hover { background: #ffffff22; }
+.picks [aria-pressed="true"] { background: #fff; border-color: #fff; color: var(--green); }
+.phone { grid-column: 2; margin-top: 56px; height: 440px; padding: 12px 12px 0; border-radius: 40px 40px 0 0; background: #fff; }
 .screen { height: 100%; padding: 40px 22px 24px; border-radius: 28px 28px 0 0; background: var(--green); color: #fff; }
 .msg { display: grid; gap: 24px; align-content: start; }
 .msg [lang] { font-weight: 700; }
@@ -72,7 +75,7 @@ h4 { font-size: .83rem; font-weight: 400; color: var(--sub); }
 .answers b { font-weight: 400; }
 
 /* 場面ごとの入口 */
-aside { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 24px; padding: 16px 16px 16px 24px; border-radius: 8px; background: var(--amber); }
+aside { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 24px; padding: 16px 16px 16px 24px; border-radius: 8px; background: var(--soft); }
 aside p { font-size: .89rem; } aside b { display: block; }
 aside a { flex: none; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 4px 20px; border-radius: 8px; background: var(--green); color: #fff; font-weight: 700; font-size: .89rem; text-decoration: none; }
 aside a:hover { background: #084530; }
@@ -88,9 +91,7 @@ video { display: block; width: 100%; height: auto; border-radius: 16px; backgrou
 .fit li button { width: 100%; min-height: 48px; padding: 4px 12px; margin-left: -12px; border: 0; border-radius: 8px; background: none; text-align: left; text-decoration: underline; text-underline-offset: 5px; }
 .fit li button:hover { background: #ffffff22; }
 .fit li [aria-current] { background: var(--amber); color: var(--ink); text-decoration: none; }
-.about .cta { background: var(--amber); color: var(--ink); }
-.about .cta:hover { background: #ffd666; }
-.about :focus-visible { outline-color: #fff; }
+.hero :focus-visible, .about :focus-visible { outline-color: #fff; }
 
 /* ---- 注意。大事な順に並べる ---- */
 footer { padding-block: 56px 72px; }

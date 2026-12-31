@@ -49,7 +49,7 @@ fs.writeFileSync(at("phrases.html"), `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#ffc526">
+<meta name="theme-color" content="#0b5a3c">
 <title>${TITLE}</title>
 <meta name="description" content="${DESC}">
 <link rel="canonical" href="${SITE}phrases.html">
