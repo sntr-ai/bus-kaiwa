@@ -6,6 +6,9 @@
 * { box-sizing: border-box; }
 html { font-size: 18px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--font); line-height: 1.5; }
+/* 日本語は、wrap-ja.js が入れた印（<wbr>）の所だけで折り返す。長すぎて入らないときだけ途中で折る */
+body { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; } .nb { white-space: nowrap; }
+[lang="zh-Hans"] { word-break: normal; }
 [lang="en"] { font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
 [lang="zh-Hans"] { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; }
 button, select, textarea, input, a.btn { font: inherit; color: inherit; touch-action: manipulation; }

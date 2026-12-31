@@ -308,7 +308,7 @@ const VIEWS = {
 
 function render(keep) {
   const y = scrollY;
-  $app.innerHTML = VIEWS[view.name]();
+  $app.innerHTML = VIEWS[view.name](); wrapDom($app);
   scrollTo(0, keep ? y : 0);
   if (!keep) $app.querySelector("[tabindex='-1']")?.focus({ preventScroll: true });
 }
@@ -333,7 +333,7 @@ const goHome = () => {
 let toastT;
 function toast(msg) {
   const t = document.getElementById("toast");
-  t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.textContent = "", 5000);
+  t.textContent = msg; wrapDom(t); clearTimeout(toastT); toastT = setTimeout(() => t.textContent = "", 5000);
 }
 
 // ---------- 路線の登録 ----------
@@ -558,7 +558,7 @@ async function makeLink() {
   const url = `${location.origin}${location.pathname}#r=${await packRoutes(routes())}`, t = document.getElementById("linkurl");
   document.getElementById("link").hidden = false;
   t.value = url;
-  document.getElementById("linknote").textContent = `いま登録している${routes().length}路線が入っています。路線を足したり直したりしたら、作り直してください。${url.length > 4000 ? "長いURLなので、途中で切れないメモアプリなどに保存してください。" : ""}`;
+  document.getElementById("linknote").textContent = `いま登録している${routes().length}路線が入っています。路線を足したり直したりしたら、作り直してください。${url.length > 4000 ? "長いURLなので、途中で切れないメモアプリなどに保存してください。" : ""}`; wrapDom(document.getElementById("linknote"));
   try { await navigator.clipboard.writeText(url); toast("保存用URLをコピーしました。メモなどに貼り付けて残してください"); }
   catch { t.focus(); t.select(); toast("自動でコピーできませんでした。欄のURLをコピーしてください"); }
 }
@@ -601,7 +601,7 @@ function openNames(rid) {
   go("names", { rid });
   const mine = view, left = [...document.querySelectorAll("[data-stop]")].filter(d => !d.querySelector("[name=yomi]").value);
   if (!left.length) return;
-  const status = t => { if (view === mine) document.getElementById("namestat").textContent = t; };
+  const status = t => { if (view !== mine) return; const e = document.getElementById("namestat"); e.textContent = t; wrapDom(e); };
   status("よみを入れています。");
   onDict = n => status(`よみの辞書を受信しています（${n}%）。初回だけ約18MBを受信するので、Wi-Fiをおすすめします。待たずに、自分でひらがなを入れても構いません。`);
   loadTokenizer().then(tk => {

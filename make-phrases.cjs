@@ -1,13 +1,29 @@
 // 紹介ページ（phrases.html）と使い方のページ（guide.html）を作る。紹介ページの文は data.js から取る。data.js を直したら `node make-phrases.cjs` を実行する
 const fs = require("fs"), path = require("path");
 const at = f => path.join(__dirname, f);
+const { wrapText } = require("./wrap-ja.js");
+// 本文の日本語に <wbr>（改行してよい位置）を入れる。英語・中国語・絵・題名には入れない
+const wrapHtml = html => {
+  let skip = "";
+  return html.split(/(<[^>]+>)/).map(x => {
+    if (x[0] === "<") {
+      const m = x.match(/^<(\/?)(\w+)/);
+      if (!m) return x;
+      if (skip) { if (m[1] && m[2] === skip) skip = ""; }
+      else if (!m[1] && (/^(head|svg|script|code)$/.test(m[2]) || /lang="(en|zh-Hans)"/.test(x))) skip = m[2];
+      return x;
+    }
+    return skip ? x : wrapText(x);
+  }).join("");
+};
+const write = (f, html) => fs.writeFileSync(at(f), wrapHtml(html));
 const { PHRASES } = new Function(fs.readFileSync(at("data.js"), "utf8") + ";return { PHRASES };")();
 const SITE = "https://bus-kaiwa.vercel.app/", NAME = "バス乗務員用英中会話ボード";
-const KOMA = [ // 4コマの言葉（空白で改行してよい所を示す）と、絵の説明。絵は make-koma.cjs で作る
-  ["外国語で尋ねられても、 分からない", "お客様がクレジットカードを手に外国語で尋ね、運転士が困っている"],
-  ["日本語で答えても、 伝わらない", "運転士が日本語でカードは使えないと答えるが、お客様に伝わらない"],
-  ["後ろには列。 時間だけが過ぎていく", "後ろに降りたい乗客が並び、時計の針が進んでいく"],
-  ["画面を見せれば、 伝わる", "運転士がスマホの画面を見せ、お客様が笑顔で応じる"]];
+const KOMA = [ // 4コマの言葉と、絵の説明。絵は make-koma.cjs で作る
+  ["外国語で尋ねられても、分からない", "お客様がクレジットカードを手に外国語で尋ね、運転士が困っている"],
+  ["日本語で答えても、伝わらない", "運転士が日本語でカードは使えないと答えるが、お客様に伝わらない"],
+  ["後ろには列。時間だけが過ぎていく", "後ろに降りたい乗客が並び、時計の針が進んでいく"],
+  ["画面を見せれば、伝わる", "運転士がスマホの画面を見せ、お客様が笑顔で応じる"]];
 const CHANGE = [ // 困りごと → 会話ボードを使うとどうなるか
   ["言葉が通じない", "英語と中国語の画面を見せて伝えられます"],
   ["お客様の答えが聞き取れない", "お客様が画面を押すと、答えが日本語で出ます"],
@@ -37,17 +53,20 @@ const one = p => `<article id="p-${p.id}">
 <div class="say"><p lang="en">${nb(say(p, "en"))}</p><p lang="zh-Hans">${say(p, "zh")}</p></div>
 <button type="button" data-show="p-${p.id}" aria-label="「${say(p, "ja")}」を大きく見せる" hidden>見せる</button>
 </article>`;
-const USE = c => `<a class="push${c}" href="./">会話ボードを使う<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7"/></svg></a>`;
+const USE = c => `<a class="push${c}" href="./"><span>会話ボードを使う</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7"/></svg></a>`;
+
+// 画面の下端に出すバー。本文に重ねず、ページの終わりに同じ高さの余白を取る（bar.js で出し入れする）
+const BAR = `<div class="bar"><div class="in">${USE("")}<button type="button" class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V4M5 11l7-7 7 7"/></svg>先頭へ</button></div></div>`;
 
 const DESC = "バスの接客で使う英語・中国語（簡体字）を、スマホの画面で見せて伝える、バス運転士・乗務員のための無料ツールです。両替、ICカード、乗った場所、行き先、整理券などに対応。停留所はAIが作った一覧を貼り付けて登録できます。";
 const DEMO = [["change", "両替を お願いします"], ["alight", "どこまで 行きますか"], ["ic", "ICカードは 使えません"], ["sit", "座るか つかまってください"]];
 const first = get(DEMO[0][0]);
 
-fs.writeFileSync(at("phrases.html"), `<!DOCTYPE html>
+write("phrases.html", `<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b4a9b">
 <title>${TITLE}</title>
 <meta name="description" content="${DESC}">
@@ -65,7 +84,7 @@ fs.writeFileSync(at("phrases.html"), `<!DOCTYPE html>
 <h1><span>バス乗務員用</span><span>英中会話ボード</span></h1>
 <p class="sub">バス運転士・乗務員のための無料ツール</p>
 <p><b>バスの接客で使う英語・中国語フレーズ</b>画面を見せるだけで伝わります。支払い方法や停留所は、自分の会社と路線に合わせられます。</p>
-<div class="go">${USE("")}<a class="plate" href="guide.html">使い方を見る</a><a class="more" href="#fit">動画を見る</a></div>
+<div class="go">${USE("")}<a class="plate" href="guide.html"><span>使い方を見る</span></a><a class="more" href="#fit"><span>動画を見る</span></a></div>
 <p class="fine">登録不要。必ず停車中に操作してください。</p>
 </div>
 <div class="demo">
@@ -78,7 +97,7 @@ ${DEMO.map(([id, t], i) => `<button type="button" data-demo="p-${id}" aria-press
 </div></header>
 <section class="koma"><div class="in">
 <h2>こんなこと、ありませんか</h2>
-<ol>${KOMA.map(([t, alt], i) => `<li><img src="koma-${i + 1}.svg" width="400" height="400" alt="${alt}"><p>${t.split(" ").map(w => `<span>${w}</span>`).join("")}</p></li>`).join("\n")}</ol>
+<ol>${KOMA.map(([t, alt], i) => `<li><img src="koma-${i + 1}.svg" width="400" height="400" alt="${alt}"><p>${t}</p></li>`).join("\n")}</ol>
 </div></section>
 <section class="about" id="fit"><div class="in">
 <video controls muted playsinline preload="none" poster="demo.jpg" width="720" height="1280" aria-label="会話ボードの操作を録画した動画。音声なし、日本語字幕つき"><source src="demo.mp4" type="video/mp4"></video>
@@ -98,7 +117,7 @@ ${USE("")}
 <section class="ready"><div class="in">
 <h2>準備は最初の1回だけです</h2>
 <p>支払い方法を選び、停留所を登録します。停留所は、AIが作った一覧を貼るだけです。次からは、行き先を選ぶだけで始められます。</p>
-<div class="go">${USE("")}<a class="plate" href="guide.html">使い方を見る</a></div>
+<div class="go">${USE("")}<a class="plate" href="guide.html"><span>使い方を見る</span></a></div>
 </div></section>
 <section class="words" id="phrases"><div class="in">
 <h2 class="sign"><span>よく使う</span><span>英語・中国語フレーズ</span></h2>
@@ -115,8 +134,9 @@ ${PICKS.map(get).map(one).join("\n")}
 <div><dt>個人が作った試作版です</dt><dd><span>バス会社の公式アプリではありません。</span><span>利用によって生じた損害について、作者は一切の責任を負いません。</span></dd></div>
 </dl>
 </div></footer>
-${USE(" float")}
+${BAR}
 <dialog id="show" aria-label="お客様に見せる画面"><button type="button" id="close">閉じる</button><div class="msg"></div></dialog>
+<script src="bar.js"></script>
 <script src="phrases.js"></script>
 </body>
 </html>
@@ -179,11 +199,11 @@ const step = ([n, t, h, cap, groups]) => `<section class="step" id="s${n}">${ban
 ${n === 2 ? AI : ""}<div class="shot"><figure><img src="guide-${n}.webp" width="720" height="${h}"${n > 1 ? ' loading="lazy"' : ""} alt="「${t}」の画面。番号は説明の番号と同じ"><figcaption>${cap}</figcaption></figure>
 <div>${groups.map(([g, items]) => `<h3>${g}</h3><ol>${items.map(([k, a, b]) => `<li>${k && `<i>${k}</i>`}<p><b>${a}</b>${b}</p></li>`).join("")}</ol>`).join("\n")}${n === 2 ? part("stop", 400, 0, 0) : ""}</div></div></div></section>`;
 const GDESC = "バス乗務員用英中会話ボードの使い方です。支払い方法の選び方、AIが作った停留所の一覧を貼り付けて登録する方法、お客様への見せ方を、実際の画面で説明します。";
-fs.writeFileSync(at("guide.html"), `<!DOCTYPE html>
+write("guide.html", `<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b4a9b">
 <title>使い方｜${NAME}</title>
 <meta name="description" content="${GDESC}">
@@ -204,7 +224,7 @@ ${SPRITE}
 <p>開くところ：<a href="./">bus-kaiwa.vercel.app</a><br>必ず停車中に操作してください。</p>
 </div></header>
 <div class="in">
-<nav aria-label="目次">${[["はじめに準備する", 0, 2], ["お客様とやりとりする", 2, 6]].map(([t, a, b]) => `<div><b>${t}</b><ol>${STEPS.slice(a, b).map(([n, t]) => `<li><a href="#s${n}"><i>${n}</i>${t}</a></li>`).join("")}</ol></div>`).join("")}</nav>
+<nav aria-label="目次">${[["はじめに準備する", 0, 2], ["お客様とやりとりする", 2, 6]].map(([t, a, b]) => `<div><b>${t}</b><ol>${STEPS.slice(a, b).map(([n, t]) => `<li><a href="#s${n}"><i>${n}</i><span>${t}</span></a></li>`).join("")}</ol></div>`).join("")}</nav>
 </div>
 <main>
 ${STEPS.map(step).join("\n")}
@@ -212,9 +232,11 @@ ${STEPS.map(step).join("\n")}
 <dl class="change qa">${QA.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("\n")}</dl></div></section>
 </main>
 <div class="in">
-<div class="go last">${USE("")}<a class="plate" href="phrases.html">紹介ページに戻る</a></div>
+<div class="go last">${USE("")}<a class="plate" href="phrases.html"><span>紹介ページに戻る</span></a></div>
 <p class="fine note">個人が作った試作版で、バス会社の公式アプリではありません。利用によって生じた損害について、作者は一切の責任を負いません。</p>
 </div>
+${BAR}
+<script src="bar.js"></script>
 </body>
 </html>
 `);

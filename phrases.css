@@ -10,7 +10,9 @@
 * { box-sizing: border-box; min-width: 0; margin: 0; }
 html { font-size: 18px; -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body { background: #fff; color: var(--ink); line-height: 1.75; font-family: "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; }
-h1, h2, h3, dt, .sub, .lead b, .fine { word-break: auto-phrase; } /* 見出しと短い文だけ、文節で折り返す */
+/* 日本語は、文に入れた印（<wbr>、wrap-ja.js）の所だけで折り返す。長すぎて入らないときだけ途中で折る */
+body { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; padding-bottom: calc(73px + env(safe-area-inset-bottom)); }
+h1, h2, h3, h4, dt, dd, figcaption, .sub, .fine, .koma p { text-wrap: balance; }
 [lang="en"] { font-family: var(--en); line-height: 1.5; }
 [lang="zh-Hans"] { font-family: var(--zh); line-height: 1.6; word-break: normal; }
 p { text-wrap: pretty; }
@@ -19,16 +21,22 @@ ul { list-style: none; padding: 0; }
 button { font: inherit; font-weight: 700; color: inherit; cursor: pointer; touch-action: manipulation; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
-.in { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
+.in { max-width: 1120px; margin: 0 auto; padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right)); }
 /* 「会話ボードを使う」。道路の標識と同じ、内側に線のある板。青地の上では白い板、白地の上では青い板 */
 .push { --board: var(--blue); --mark: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 16px; min-height: 72px; padding: 12px 32px; border: 4px solid var(--board); border-radius: 12px; background: var(--board); box-shadow: inset 0 0 0 2px var(--mark); color: var(--mark); font-size: 1.17rem; font-weight: 700; line-height: 1.4; text-decoration: none; touch-action: manipulation; }
 .hero .push, .about .push { --board: #fff; --mark: var(--blue); }
 .push svg { flex: none; width: 1.3em; transition: transform .2s; }
 .push:hover svg { transform: translateX(6px); }
 .push:hover { --board: #083a7a; } .hero .push:hover, .about .push:hover { --board: #dbe7f6; }
-.push.float { position: fixed; right: 16px; bottom: 16px; z-index: 2; gap: 10px; min-height: 56px; padding: 8px 18px; border-width: 3px; font-size: .89rem; outline: 2px solid #fff; box-shadow: inset 0 0 0 2px var(--mark), 0 4px 16px #0004; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s; }
-.push.float.on { visibility: visible; opacity: 1; }
-.push.float:focus-visible { outline: 4px solid var(--ink); }
+/* 画面の下端のバー */
+.bar { position: fixed; inset: auto 0 0; z-index: 2; padding-block: 8px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; visibility: hidden; transform: translateY(100%); transition: transform .2s, visibility .2s; }
+.bar.on { visibility: visible; transform: none; }
+.bar .in { display: flex; justify-content: center; gap: 12px; }
+.bar .push { min-height: 56px; padding: 4px 24px; border-width: 3px; font-size: 1rem; }
+.top { display: flex; flex: none; align-items: center; gap: 6px; min-height: 56px; padding: 4px 16px; border: 2px solid var(--blue); border-radius: 12px; background: #fff; color: var(--blue); font-size: .89rem; }
+.top:hover { background: var(--soft); } .top svg { width: 1.2em; }
+h1:focus { outline: 0; }
+.nb, dd .nb { display: inline; white-space: nowrap; }
 .fine { font-size: .83rem; }
 
 /* ---- 最初の画面 ---- */
@@ -66,7 +74,7 @@ h1 span { display: block; }
 .koma h2 { margin-bottom: 24px; }
 .koma ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
 .koma img { display: block; width: 100%; height: auto; border-radius: 8px; }
-.koma p { margin-top: 12px; font-size: .89rem; font-weight: 700; line-height: 1.6; } .koma span { display: inline-block; }
+.koma p { margin-top: 12px; font-size: .89rem; font-weight: 700; line-height: 1.6; }
 .koma li:last-child p { color: var(--blue); }
 
 /* ---- 使っているところ ---- */
@@ -86,7 +94,7 @@ h2 span { display: inline-block; }
 .ready .in { display: grid; gap: 24px; justify-items: center; text-align: center; } .ready p { max-width: 40em; }
 .ready .go, .last { justify-content: center; }
 .change { display: block; border-top: 1px solid var(--line); } .change > div { padding-block: 16px; border-bottom: 1px solid var(--line); }
-.change dt { margin: 0; font-weight: 400; color: var(--sub); } .change dd { font-size: 1rem; font-weight: 700; color: var(--ink); word-break: auto-phrase; }
+.change dt { margin: 0; font-weight: 400; color: var(--sub); } .change dd { font-size: 1rem; font-weight: 700; color: var(--ink); }
 .qa dt { font-size: 1rem; font-weight: 700; color: var(--ink); } .qa dd { font-size: .89rem; font-weight: 400; }
 .hero .plate { padding-inline: 24px; border-color: #fff; background: none; color: #fff; } .hero .plate:hover { background: #ffffff22; }
 .sign { width: fit-content; padding: 12px 28px; border: 3px solid var(--blue); border-radius: 10px; background: var(--blue); box-shadow: inset 0 0 0 2px #fff; color: #fff; font-size: 1.4rem; } /* 道路名の標識 */
@@ -159,7 +167,7 @@ video { display: block; width: 100%; height: auto; border-radius: 16px; backgrou
 .hero :focus-visible, .about :focus-visible { outline-color: #fff; }
 
 /* ---- 注意。大事な順に並べる ---- */
-footer { padding-block: 56px 120px; }
+footer { padding-block: 56px 72px; }
 footer h2 { font-size: 1.17rem; margin-bottom: 24px; }
 dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
 dt { font-weight: 700; font-size: .89rem; line-height: 1.6; margin-bottom: 8px; }
@@ -187,9 +195,9 @@ body:has(dialog[open]) { overflow: hidden; }
   dl { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
 @media (max-width: 640px) {
-  .in { padding-inline: 20px; }
+  .in { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); } .bar .push { flex: 1; padding-inline: 12px; }
   h1 { font-size: clamp(2rem, 12vw, 3.6rem); } .sub { font-size: 1rem; } .picks button { padding-inline: 12px; font-size: .83rem; }
-  .lead { gap: 20px; } .go { width: 100%; justify-content: center; } .push:not(.float) { width: 100%; }
+  .lead { gap: 20px; } .go { width: 100%; justify-content: center; } .push { width: 100%; }
   .demo { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .picks { grid-template-columns: 1fr 1fr; width: 100%; } .picks p { grid-column: 1 / -1; margin: 0; }
   .phone { grid-column: 1; justify-self: center; width: 100%; max-width: 320px; height: 340px; }
@@ -199,4 +207,4 @@ body:has(dialog[open]) { overflow: hidden; }
   .ready, .words, .scene { padding-block: 56px; } .ai { padding: 28px 16px; } article { padding: 16px; } .say { grid-column: 1 / -1; } article button { grid-area: 1 / 2; }
   .about { padding-block: 56px; } .about .in { grid-template-columns: minmax(0, 1fr); gap: 24px; } .fit { display: contents; } .fit h2, .fit > p:not(.fine) { order: -1; } video { max-width: 320px; margin-inline: auto; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .bar { transition: none; } }

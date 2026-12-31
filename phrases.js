@@ -5,7 +5,7 @@
   // 一覧の文を、お客様に見せる形（英語・中国語・日本語の順）に写す
   const fill = (box, id) => {
     const a = document.getElementById(id), ja = document.createElement("p");
-    ja.textContent = a.querySelector("h3").textContent;
+    ja.append(...a.querySelector("h3").cloneNode(true).childNodes);
     box.replaceChildren(...[...a.querySelectorAll(".say p")].map(p => p.cloneNode(true)), ja);
   };
   for (const e of $$("[hidden]")) e.hidden = false; // JavaScriptが動くときだけ、ボタンを出す
@@ -42,12 +42,4 @@
     const now = chapters.findLast(c => c.t <= video.currentTime + .05);
     for (const c of chapters) c === now ? c.b.setAttribute("aria-current", "true") : c.b.removeAttribute("aria-current");
   };
-
-  // 大きい「使う」が画面にないときだけ、右下に小さい「使う」を出す
-  const float = $(".push.float"), big = new Set();
-  const seen = new IntersectionObserver(es => {
-    for (const e of es) big[e.isIntersecting ? "add" : "delete"](e.target);
-    float.classList.toggle("on", !big.size);
-  });
-  for (const b of $$(".push:not(.float)")) seen.observe(b);
 }
