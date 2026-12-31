@@ -8,6 +8,8 @@
 
 公開版：https://bus-kaiwa.vercel.app
 
+使える表現の一覧：[バスの接客で使う英語・中国語フレーズ一覧](https://bus-kaiwa.vercel.app/phrases.html)
+
 ## バス運転士・バス会社の方へ
 
 上の公開版は、自由にお使いいただけます。業務で使っていただいても構いません。事前の連絡も不要です。
@@ -61,6 +63,10 @@ AIの一覧には、実在しない停留所や順番の間違いが混ざるこ
 - 停留所名の読みには [kuromoji](https://github.com/patdx/kuromoji.js)（Apache-2.0、IPADIC辞書を含む）をCDNから読み込んで使います。
 - CDNから読み込む部品は版を固定し、内容が変わっていないことを確かめてから使います（`parts.js`）。
 - 必ず停車中に操作してください。
+
+## 表現を直すとき
+
+表現は `data.js` にあります。直したら `node make-phrases.cjs` を実行すると、一覧のページ（`phrases.html`）と `sitemap.xml` も新しくなります。
 
 ## 利用条件
 
