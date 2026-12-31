@@ -9,7 +9,7 @@ const WRAP_RULES = [
   /(?<=クレジット)(?=カード)/g,                                      // 狭いボタンに入らない長い言葉
 ];
 // 切れ目に見えるが、ひと続きの言葉
-const WRAP_KEEP = /行き先|[使頼]い方|頼み方|払い方|支払い方法|聞き取|貼り付|書き足|切り替え|受け取|乗り換え|降り口|乗り場|読み取|繰り返|見せ直|打ち直|並べ替え|もう一度/g;
+const WRAP_KEEP = /簡体字|行き先|[使頼]い方|頼み方|払い方|支払い方法|聞き取|貼り付|書き足|切り替え|受け取|乗り換え|降り口|乗り場|読み取|繰り返|見せ直|打ち直|並べ替え|もう一度/g;
 const wrapJa = s => {
   const cut = new Set(), keep = [];
   for (const r of WRAP_RULES) for (const m of s.matchAll(r)) cut.add(m.index);
@@ -29,7 +29,7 @@ const wrapFine = s => {
   return parts.flatMap((x, n) => {
     if (n === parts.length - 1) return [x];
     const keep = [...x.matchAll(WRAP_ONE), ...x.matchAll(WRAP_KEEP)].map(m => [m.index, m.index + m[0].length]);
-    const cut = [...WRAP_WORD.segment(x)].filter(({ segment: w, index: i }) => i > 0 && x[i - 1] !== "「"
+    const cut = [...WRAP_WORD.segment(x)].filter(({ segment: w, index: i }) => i > 0 && !/[「（]/.test(x[i - 1])
       && (/^[一-龠ァ-ヶA-Za-z0-9「]/.test(w) || WRAP_TAIL.test(w) || WRAP_AFTER_NOUN.test(w) && /[一-龠ァ-ヶーA-Za-z0-9」]/.test(x[i - 1]))
       && !keep.some(([a, b]) => i > a && i < b)).map(w => w.index);
     return [0, ...cut].map((a, i) => x.slice(a, cut[i]));
