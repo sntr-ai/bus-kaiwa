@@ -2,33 +2,34 @@
 const fs = require("fs"), path = require("path");
 const at = f => path.join(__dirname, f);
 const { wrapText } = require("./wrap-ja.js");
-// 本文の日本語に <wbr>（改行してよい位置）を入れる。英語・中国語・絵・題名には入れない
+// 本文の日本語に <wbr>（改行してよい位置）を入れる。段落は単語、見出しと短い文は文節で切る。英語・中国語・絵・題名には入れない
 const wrapHtml = html => {
-  let skip = "";
+  let skip = "", p = false, b = false;
   return html.split(/(<[^>]+>)/).map(x => {
     if (x[0] === "<") {
       const m = x.match(/^<(\/?)(\w+)/);
       if (!m) return x;
+      if (/^(p|dd|figcaption)$/.test(m[2])) p = !m[1]; if (m[2] === "b") b = !m[1];
       if (skip) { if (m[1] && m[2] === skip) skip = ""; }
       else if (!m[1] && (/^(head|svg|script|code)$/.test(m[2]) || /lang="(en|zh-Hans)"/.test(x))) skip = m[2];
       return x;
     }
-    return skip ? x : wrapText(x);
+    return skip ? x : wrapText(x, p && !b);
   }).join("");
 };
 const write = (f, html) => fs.writeFileSync(at(f), wrapHtml(html));
 const { PHRASES } = new Function(fs.readFileSync(at("data.js"), "utf8") + ";return { PHRASES };")();
 const SITE = "https://bus-kaiwa.vercel.app/", NAME = "バス乗務員用英中会話ボード";
 const KOMA = [ // 4コマの言葉と、絵の説明。絵は make-koma.cjs で作る
-  ["外国語で尋ねられても、分からない", "お客様がクレジットカードを手に外国語で尋ね、運転士が困っている"],
-  ["日本語で答えても、伝わらない", "運転士が日本語でカードは使えないと答えるが、お客様に伝わらない"],
-  ["後ろには列。時間だけが過ぎていく", "後ろに降りたい乗客が並び、時計の針が進んでいく"],
-  ["画面を見せれば、伝わる", "運転士がスマホの画面を見せ、お客様が笑顔で応じる"]];
+  ["外国語で尋ねられても、分からない。", "お客様がクレジットカードを手に外国語で尋ね、運転士が困っている"],
+  ["日本語で答えても、伝わらない。", "運転士が日本語でカードは使えないと答えるが、お客様に伝わらない"],
+  ["後ろには列。時間だけが過ぎていく。", "後ろに降りたい乗客が並び、時計の針が進んでいく"],
+  ["画面を見せれば、伝わる。", "運転士がスマホの画面を見せ、お客様が笑顔で応じる"]];
 const CHANGE = [ // 困りごと → 会話ボードを使うとどうなるか
-  ["言葉が通じない", "英語と中国語の画面を見せて伝えられます"],
-  ["お客様の答えが聞き取れない", "お客様が画面を押すと、答えが日本語で出ます"],
-  ["運賃の説明に手間取る", "人数と運賃から合計を計算し、金額を見せられます"],
-  ["会社や路線で案内が違う", "支払い方法と停留所を、自分の路線に合わせられます"]];
+  ["言葉が通じない。", "英語と中国語の画面を見せて伝えられます。"],
+  ["お客様の答えが聞き取れない。", "お客様が画面を押すと、答えが日本語で出ます。"],
+  ["運賃の説明に手間取る。", "人数と運賃から合計を計算し、金額を見せられます。"],
+  ["会社や路線で案内が違う。", "支払い方法と停留所を、自分の路線に合わせられます。"]];
 const TITLE = `バスの接客で使う英語・中国語フレーズ｜${NAME}`;
 
 // 載せる文。よく使うものだけに絞る（すべての文はアプリにある）
@@ -88,7 +89,7 @@ write("phrases.html", `<!DOCTYPE html>
 <p class="fine">登録不要。必ず停車中に操作してください。</p>
 </div>
 <div class="demo">
-<div class="picks" hidden><p>押すと、お客様に見せる画面が変わります</p>
+<div class="picks" hidden><p>押すと、お客様に見せる画面が変わります。</p>
 ${DEMO.map(([id, t], i) => `<button type="button" data-demo="p-${id}" aria-pressed="${!i}">${t.split(" ").map(w => `<span>${w}</span>`).join("")}</button>`).join("\n")}</div>
 <div class="phone"><div class="screen" aria-live="polite">
 <div class="msg"><p lang="en">${say(first, "en")}</p><p lang="zh-Hans">${say(first, "zh")}</p><p>${say(first, "ja")}</p></div>
@@ -96,13 +97,13 @@ ${DEMO.map(([id, t], i) => `<button type="button" data-demo="p-${id}" aria-press
 </div>
 </div></header>
 <section class="koma"><div class="in">
-<h2>こんなこと、ありませんか</h2>
+<h2>こんなこと、ありませんか。</h2>
 <ol>${KOMA.map(([t, alt], i) => `<li><img src="koma-${i + 1}.svg" width="400" height="400" alt="${alt}"><p>${t}</p></li>`).join("\n")}</ol>
 </div></section>
 <section class="about" id="fit"><div class="in">
 <video controls muted playsinline preload="none" poster="demo.jpg" width="720" height="1280" aria-label="会話ボードの操作を録画した動画。音声なし、日本語字幕つき"><source src="demo.mp4" type="video/mp4"></video>
 <div class="fit">
-<h2>自分の会社と路線に<br>合わせて使えます</h2>
+<h2>自分の会社と路線に合わせて使えます。</h2>
 <p>実際に操作した${Math.round(demo.sec)}秒の動画です。<span class="js" hidden>項目を押すと、その場面から見られます。</span></p>
 <ol>${CHAPTERS.map(([t, d], i) => `<li data-t="${demo.at[i]}"><h3>${t}</h3><p>${d}</p></li>`).join("")}</ol>
 ${USE("")}
@@ -111,16 +112,16 @@ ${USE("")}
 </div></section>
 <section class="scene"><div class="in">
 <figure><img src="photo.jpg" width="1440" height="960" loading="lazy" alt="停車中のバスで、運転士がスマホの会話ボードを見せ、カードを持ったお客様が笑顔で画面を読んでいる"><figcaption>イメージ画像（AIで作成）。画面は実際の会話ボードです。</figcaption></figure>
-<div><h2><span>会話ボードで、</span><span>変わること</span></h2>
+<div><h2>会話ボードで、変わること</h2>
 <dl class="change">${CHANGE.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("\n")}</dl></div>
 </div></section>
 <section class="ready"><div class="in">
-<h2>準備は最初の1回だけです</h2>
+<h2>準備は最初の1回だけです。</h2>
 <p>支払い方法を選び、停留所を登録します。停留所は、AIが作った一覧を貼るだけです。次からは、行き先を選ぶだけで始められます。</p>
 <div class="go">${USE("")}<a class="plate" href="guide.html"><span>使い方を見る</span></a></div>
 </div></section>
 <section class="words" id="phrases"><div class="in">
-<h2 class="sign"><span>よく使う</span><span>英語・中国語フレーズ</span></h2>
+<h2 class="sign">よく使う英語・中国語フレーズ</h2>
 <div class="cards">
 ${PICKS.map(get).map(one).join("\n")}
 </div>
@@ -129,9 +130,9 @@ ${PICKS.map(get).map(one).join("\n")}
 <footer><div class="in">
 <h2>ご利用の前に</h2>
 <dl>
-<div><dt>必ず停車中に操作してください</dt><dd>走行中は使わないでください。</dd></div>
-<div><dt>会社の決まりに合わせて使ってください</dt><dd><span>支払い方法や両替は会社により異なります。</span><span>翻訳に誤りがあることもあります。</span></dd></div>
-<div><dt>個人が作った試作版です</dt><dd><span>バス会社の公式アプリではありません。</span><span>利用によって生じた損害について、作者は一切の責任を負いません。</span></dd></div>
+<div><dt>必ず停車中に操作してください。</dt><dd>走行中は使わないでください。</dd></div>
+<div><dt>会社の決まりに合わせて使ってください。</dt><dd>支払い方法や両替は会社により異なります。翻訳に誤りがあることもあります。</dd></div>
+<div><dt>個人が作った試作版です。</dt><dd>バス会社の公式アプリではありません。利用によって生じた損害について、作者は一切の責任を負いません。</dd></div>
 </dl>
 </div></footer>
 ${BAR}
@@ -166,13 +167,13 @@ const STEPS = [
     ["終える・見せ直す", [["3", "次のお客様へ（消去）", "人数などの答えを消します。お客様が替わったら押してください。"], ["4", "もう一度見せる", "同じ質問の画面を、もう一度出します。"]]]]],
 ];
 const QA = [
-  ["準備をせずに試せますか", "「準備をせずに始める」を押すと、すぐに使えます。停留所を選んでもらう質問は、路線を登録すると使えるようになります。"],
-  ["登録した停留所を直したい", "「登録した路線の一覧・追加」を開き、直したい路線の「編集」を押します。"],
-  ["スマホを替えるときは", "「登録した路線の一覧・追加」で保存用URLを作り、新しいスマホで開くと、路線を移せます。"],
-  ["登録した内容は、どこに保存されますか", "お使いのスマホの中に保存します。会社や作者には送られません。"],
+  ["準備をせずに試せますか。", "「準備をせずに始める」を押すと、すぐに使えます。停留所を選んでもらう質問は、路線を登録すると使えるようになります。"],
+  ["登録した停留所を直したい。", "「登録した路線の一覧・追加」を開き、直したい路線の「編集」を押します。"],
+  ["スマホを替えるときは、どうしますか。", "「登録した路線の一覧・追加」で保存用URLを作り、新しいスマホで開くと、路線を移せます。"],
+  ["登録した内容は、どこに保存されますか。", "お使いのスマホの中に保存します。会社や作者には送られません。"],
 ];
 const AI = `<div class="ai" id="ai">
-<h3 class="big"><span>停留所を、</span><span>1つずつ</span><span>手で打つ必要は</span><span>ありません</span></h3>
+<h3 class="big">停留所を、1つずつ手で打つ必要はありません。</h3>
 <p>ChatGPTやGeminiなど、ふだん使っているAIに一覧を作ってもらい、コピーして貼り付けます。よみがなと英語表記も、AIがまとめて書いてくれます。</p>
 <ol>
 <li><h4>頼み方の文を写す</h4><p>AIへの頼み方は用意してあります。ボタンを押すと写せます。</p>

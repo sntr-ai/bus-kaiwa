@@ -131,7 +131,7 @@ const VIEWS = {
     <section><h2>聞く</h2><div class="tiles">${PHRASES.filter(p => p.group === "ask" && usable(p)).map(p => tile(p.id)).join("")}</div></section>
     <section><h2>伝える</h2><div class="tiles">${tile("pad")}${tells(false)}</div>
       <details ${moreOpen ? "open" : ""}><summary>ほかの案内</summary><div class="tiles">${tells(true)}</div></details></section>
-    <p class="note">必ず停車中に操作してください。<br>${DISCLAIMER}</p></div>`,
+    <p class="note">必ず停車中に操作してください。${DISCLAIMER}</p></div>`,
 
   duty: () => {
     const rs = routes();
@@ -157,7 +157,7 @@ const VIEWS = {
     ${rs.length ? `<button class="btn wide" data-act="routes">登録した路線の一覧・追加</button><button class="btn wide" data-act="free">路線を選ばずに始める</button>` : `<button class="btn wide" data-act="routes">保存用URLから路線を戻す</button>`}
     ${rs.length ? `<button class="btn wide" data-act="setup">設定</button>` : ""}
     ${rs.length ? "" : `<button class="btn wide" data-act="free">準備をせずに始める</button>`}
-    <p class="note">${data.savedAt ? `路線データ：${esc(data.savedAt)}に登録（自動で保存しています）<br>` : ""}${DISCLAIMER}</p></div>`;
+    <p class="note">${data.savedAt ? `路線データ：${esc(data.savedAt)}に登録（自動で保存しています）。` : ""}${DISCLAIMER}</p></div>`;
   },
 
   setup: () => `<div class="crew">${crewBar("設定")}
@@ -185,7 +185,7 @@ const VIEWS = {
   restore: () => `<div class="crew">${crewBar(view.auto ? "前に登録した路線" : "保存用URLの路線")}
     ${view.auto ? "<p><strong>この端末には、登録した路線が残っていません。</strong>開いたアドレスに入っている路線を、登録し直せます。</p>" : ""}
     <div class="caution"><strong>自分で作ったURLか、信頼できる人のURLのときだけ登録してください。</strong>停留所名と英語表記は、そのままお客様に見せます。</div>
-    <section class="trip"><h2>この${view.list.length}路線を登録しますか</h2>${view.list.map(r => `<details><summary>${esc(routeName(r) || "（番号なし）")}：${r.stops.length}停留所</summary><ol>${r.stops.map(s => `<li>${esc(s.ja)}<br><small lang="en">${esc(s.en)}</small></li>`).join("")}</ol></details>`).join("")}
+    <section class="trip"><h2>この${view.list.length}路線を登録しますか。</h2>${view.list.map(r => `<details><summary>${esc(routeName(r) || "（番号なし）")}：${r.stops.length}停留所</summary><ol>${r.stops.map(s => `<li>${esc(s.ja)}<br><small lang="en">${esc(s.en)}</small></li>`).join("")}</ol></details>`).join("")}
     ${view.list.some(r => data.routes.some(x => sameRoute(x, r))) ? `<p><strong>同じ番号・路線名の登録済みの路線は、この内容に置き換えます。</strong></p>` : ""}
     ${view.list.some(r => r.stops.some(s => s.ok)) ? `<p>人からもらったURLのときは、登録したあとに英語表記を確かめてください。</p>
     <div class="stack"><button class="btn main wide" data-act="saveLink" data-v="mine">自分で作ったURLなので、このまま登録</button>
@@ -211,7 +211,7 @@ const VIEWS = {
       ${p.warns.length ? `<section class="trip"><h2>停留所ではないとみなした文字</h2>${list(p.warns)}</section>` : ""}
       <button class="btn main wide">選んだ路線を登録する</button></form>` : ""}
     ${bad ? `<section class="trip error"><h2>登録できませんでした</h2>${list(p.errors)}<p>表に、路線番号（または路線名）と停留所名があるか確かめてください。停留所の列をコピーして「コピペで入れる」に貼り付ける方法もあります。</p></section>` : ""}
-    ${!p ? `<section class="trip"><h2>会社の表をそのまま選べます</h2><p>路線番号・路線名・停留所の場所を自動で見分けます。停留所が縦に並ぶ表でも、横に並ぶ表でも、路線ごとにシートが分かれていても構いません。</p>
+    ${!p ? `<section class="trip"><h2>会社の表をそのまま選べます。</h2><p>路線番号・路線名・停留所の場所を自動で見分けます。停留所が縦に並ぶ表でも、横に並ぶ表でも、路線ごとにシートが分かれていても構いません。</p>
       <p class="note">表がないときは、ひな形に書いて使えます。</p><a class="btn wide" href="template.xlsx" download="路線登録ひな形.xlsx">ひな形を受け取る</a></section>` : ""}
     <section class="trip"><h2>${p ? "別のファイルを選ぶ" : "ファイルを選ぶ"}</h2>
       <label>Excelファイル（.xlsx）<input type="file" data-ch="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
@@ -290,8 +290,8 @@ const VIEWS = {
     const k = (v, cls = "") => `<button class="btn ${cls}" data-act="key" data-v="${v}">${v}</button>`;
     return `<div class="crew">${crewBar("運賃を計算する")}
     <section class="memo"><div class="row"><h2>人数メモ</h2><button class="link" data-act="memoEdit">${view.edit ? "決定" : known ? "人数を直す" : "人数を入れる"}</button></div>
-      ${known || view.edit ? `<div class="memos ${view.edit ? "edit" : ""}">${memo("adult", "大人")}${memo("child", "子ども")}</div>` : `<p class="note">まだ聞いていません</p>`}</section>
-    <div class="amount" aria-live="polite"><small>${e ? showExpr(e) : "運賃表示の金額を入れてください"}</small>${yen(total)}円</div>
+      ${known || view.edit ? `<div class="memos ${view.edit ? "edit" : ""}">${memo("adult", "大人")}${memo("child", "子ども")}</div>` : `<p class="note">まだ聞いていません。</p>`}</section>
+    <div class="amount" aria-live="polite"><small>${e ? showExpr(e) : "運賃表示の金額を入れてください。"}</small>${yen(total)}円</div>
     <div class="pad">${["7", "8", "9"].map(x => k(x)).join("")}${k("消す", "op")}${["4", "5", "6"].map(x => k(x)).join("")}${k("×", "op")}${["1", "2", "3"].map(x => k(x)).join("")}${k("＋", "op")}${k("0")}${k("00")}${k("全部消す", "op span")}</div>
     <button class="btn main wide" data-act="fare" ${total > 0 && total < 1e6 ? "" : "disabled"}>お客様に見せる</button></div>`;
   },
@@ -333,7 +333,7 @@ const goHome = () => {
 let toastT;
 function toast(msg) {
   const t = document.getElementById("toast");
-  t.textContent = msg; wrapDom(t); clearTimeout(toastT); toastT = setTimeout(() => t.textContent = "", 5000);
+  t.textContent = msg.replace(/[^。]$/, "$&。"); wrapDom(t); clearTimeout(toastT); toastT = setTimeout(() => t.textContent = "", 5000);
 }
 
 // ---------- 路線の登録 ----------
@@ -690,7 +690,7 @@ const ACT = {
   lineOff: (_, b) => { b.textContent = b.parentNode.classList.toggle("off") ? "戻す" : "消す"; },
   num: v => { const n = view.num || ""; view.num = v === "⌫" ? n.slice(0, -1) : (n + v).replace(/^0+/, "").slice(0, 3); render(true); $app.querySelector(`[data-act="num"][data-v="${v}"]`).focus({ preventScroll: true }); },
   ticket: () => { trip.ticket = +view.num; const p = phrase("ticket"); go("result", { q: p.ja, text: `${trip.ticket}番`, from: p.id, next: trip.adult === null ? ["people"] : [] }); },
-  noTicket: () => { trip.ticket = 0; const p = phrase("ticket"); go("result", { q: p.ja, text: "整理券を持っていません", from: p.id, next: conf.route === "free" ? [] : ["board"] }); },
+  noTicket: () => { trip.ticket = 0; const p = phrase("ticket"); go("result", { q: p.ja, text: "整理券を持っていません。", from: p.id, next: conf.route === "free" ? [] : ["board"] }); },
   count: (v, b) => { const k = b.dataset.k; view.n[k] = Math.min(99, Math.max(0, view.n[k] + +v)); render(true); $app.querySelector(`[data-k="${k}"][data-v="${v}"]:not(:disabled)`)?.focus(); },
   people: () => {
     trip.adult = view.n.adult; trip.child = view.n.child;
