@@ -3,6 +3,11 @@ const fs = require("fs"), path = require("path");
 const at = f => path.join(__dirname, f);
 const { PHRASES, UI } = new Function(fs.readFileSync(at("data.js"), "utf8") + ";return { PHRASES, UI };")();
 const SITE = "https://bus-kaiwa.vercel.app/", NAME = "バス乗務員用英中会話ボード";
+const KOMA = [ // 4コマの言葉（空白で改行してよい所を示す）と、絵の説明。絵は make-koma.cjs で作る
+  ["外国語で尋ねられても、 分からない", "お客様がクレジットカードを手に外国語で尋ね、運転士が困っている"],
+  ["日本語で答えても、 伝わらない", "運転士が日本語でカードは使えないと答えるが、お客様に伝わらない"],
+  ["後ろには列。 時間だけが過ぎていく", "後ろに降りたい乗客が並び、時計の針が進んでいく"],
+  ["画面を見せれば、 伝わる", "運転士がスマホの画面を見せ、お客様が笑顔で応じる"]];
 const TITLE = `バスの接客で使う英語・中国語フレーズ一覧｜${NAME}`;
 
 // [id, 見出し, 載せる文, その場面で会話ボードを使うとできること]
@@ -49,7 +54,7 @@ fs.writeFileSync(at("phrases.html"), `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b5a3c">
+<meta name="theme-color" content="#0b4a9b">
 <title>${TITLE}</title>
 <meta name="description" content="${DESC}">
 <link rel="canonical" href="${SITE}phrases.html">
@@ -77,6 +82,10 @@ ${DEMO.map(([id, t], i) => `<button type="button" data-demo="p-${id}" aria-press
 </div></div>
 </div>
 </div></header>
+<section class="koma"><div class="in">
+<h2>こんなこと、ありませんか</h2>
+<ol>${KOMA.map(([t, alt], i) => `<li><img src="koma-${i + 1}.svg" width="400" height="400" alt="${alt}"><p>${t.split(" ").map(w => `<span>${w}</span>`).join("")}</p></li>`).join("\n")}</ol>
+</div></section>
 <div class="in body">
 <nav aria-label="場面から探す">${GROUPS.map(([k, t]) => `<a href="#${k}">${t}</a>`).join("")}</nav>
 <main>

@@ -1,9 +1,9 @@
 /* 紹介ページ（phrases.html）
    文字：15 / 18 / 21 / 30 / 大見出し。太字は見出し・日本語の文・ボタンだけ
-   色：道路の案内標識にならい、緑地に白文字。黄色は動画の再生中の場面を示すときだけ
+   色：一般道の案内標識にならい、青地に白文字。緑はアプリの画面を映す所だけ。黄色は動画の再生中の場面を示すときだけ
    余白：8の倍数。関係の近いもの8〜16、行の間24、章の間72〜96 */
 :root {
-  --ink: #14211b; --sub: #4b5a52; --line: #d5dcd7; --green: #0b5a3c; --soft: #eef4f0; --amber: #ffc526;
+  --ink: #16202c; --sub: #4a5665; --line: #d3dbe5; --blue: #0b4a9b; --app: #0b5a3c; --soft: #edf3fa; --amber: #ffc526;
   --en: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --zh: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
 }
@@ -20,19 +20,19 @@ button { font: inherit; font-weight: 700; color: inherit; cursor: pointer; touch
 [hidden] { display: none !important; }
 :focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
 .in { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
-.cta { display: inline-flex; align-items: center; justify-content: center; min-height: 60px; padding: 8px 32px; border-radius: 8px; background: var(--green); color: #fff; font-weight: 700; text-decoration: none; }
-.cta:hover { background: #084530; }
+.cta { display: inline-flex; align-items: center; justify-content: center; min-height: 60px; padding: 8px 32px; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 700; text-decoration: none; }
+.cta:hover { background: #083a7a; }
 .fine { font-size: .83rem; }
 
 /* ---- 最初の画面 ---- */
-.hero { background: var(--green); color: #fff; overflow: hidden; }
+.hero { background: var(--blue); color: #fff; overflow: hidden; }
 .hero .in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 48px; }
 .lead { padding-block: 72px; display: grid; gap: 24px; align-content: center; justify-items: start; }
 h1 { font-size: clamp(2.1rem, 5vw, 3.6rem); line-height: 1.2; }
 .sub { font-size: 1.17rem; font-weight: 700; margin-top: -8px; }
 .lead b { display: block; }
-.lead .cta, .about .cta { background: #fff; color: var(--green); }
-.lead .cta:hover, .about .cta:hover { background: #dcebe2; }
+.lead .cta, .about .cta { background: #fff; color: var(--blue); }
+.lead .cta:hover, .about .cta:hover { background: #dbe7f6; }
 h1 span { display: block; }
 .lead .fine { margin-top: -8px; }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
@@ -42,33 +42,46 @@ h1 span { display: block; }
 .picks p { font-size: .83rem; margin-bottom: 8px; }
 .picks button { min-height: 56px; padding: 8px 16px; border: 2px solid #ffffffb3; border-radius: 8px; background: none; text-align: left; line-height: 1.4; font-size: .89rem; }
 .picks button:hover { background: #ffffff22; }
-.picks [aria-pressed="true"] { background: #fff; border-color: #fff; color: var(--green); }
+.picks [aria-pressed="true"] { background: #fff; border-color: #fff; color: var(--blue); }
 .phone { grid-column: 2; margin-top: 56px; height: 440px; padding: 12px 12px 0; border-radius: 40px 40px 0 0; background: #fff; }
-.screen { height: 100%; padding: 40px 22px 24px; border-radius: 28px 28px 0 0; background: var(--green); color: #fff; }
+.screen { height: 100%; padding: 40px 22px 24px; border-radius: 28px 28px 0 0; background: var(--app); color: #fff; }
 .msg { display: grid; gap: 24px; align-content: start; }
 .msg [lang] { font-weight: 700; }
 .screen [lang="en"] { font-size: 1.45rem; line-height: 1.35; }
 .screen [lang="zh-Hans"] { font-size: 1.3rem; line-height: 1.45; }
 .msg p:last-child { font-size: .83rem; padding-top: 16px; border-top: 1px solid #ffffff66; }
 
+/* 路線図の背景。文字のじゃまをしない濃さにする */
+.hero, .koma { position: relative; isolation: isolate; }
+.hero::before, .koma::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url(routes.svg) center / cover; opacity: .22; }
+.koma::before { opacity: .16; }
+
+/* ---- 4コマ ---- */
+.koma { overflow: hidden; padding-block: 64px 72px; border-bottom: 1px solid var(--line); }
+.koma h2 { margin-bottom: 24px; }
+.koma ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.koma img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.koma p { margin-top: 12px; font-size: .89rem; font-weight: 700; line-height: 1.6; } .koma span { display: inline-block; }
+.koma li:last-child p { color: var(--blue); }
+
 /* ---- 一覧 ---- */
 .body { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 64px; padding-block: 72px 96px; }
 nav { position: sticky; top: 32px; align-self: start; display: grid; gap: 4px; margin-left: -16px; }
 nav a { min-height: 48px; display: flex; align-items: center; padding: 4px 16px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: .89rem; white-space: nowrap; }
 nav a:hover { background: var(--soft); }
-nav [aria-current] { background: var(--green); color: #fff; font-weight: 700; }
-nav [aria-current]:hover { background: var(--green); }
+nav [aria-current] { background: var(--blue); color: #fff; font-weight: 700; }
+nav [aria-current]:hover { background: var(--blue); }
 main { display: grid; gap: 72px; }
 main section { scroll-margin-top: 32px; }
 h2 { font-size: 1.67rem; line-height: 1.4; }
-main h2 { padding-bottom: 16px; border-bottom: 2px solid var(--ink); }
+main h2 { width: fit-content; padding: 12px 28px; border: 3px solid var(--blue); border-radius: 10px; background: var(--blue); box-shadow: inset 0 0 0 2px #fff; color: #fff; font-size: 1.4rem; } /* 道路名の標識 */
 article { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto; gap: 8px 32px; align-items: start; padding-block: 24px; border-bottom: 1px solid var(--line); scroll-margin-top: 96px; }
 h3 { font-size: 1rem; line-height: 1.7; }
 .say { display: grid; gap: 8px; }
 .say [lang="en"] { font-size: 1.17rem; }
 .say [lang="zh-Hans"] { font-size: 1.06rem; color: var(--sub); }
-article button { min-height: 48px; padding: 4px 16px; border: 2px solid var(--green); border-radius: 8px; background: #fff; color: var(--green); font-size: .89rem; }
-article button:hover { background: var(--green); color: #fff; }
+article button { min-height: 48px; padding: 4px 16px; border: 2px solid var(--blue); border-radius: 8px; background: #fff; color: var(--blue); font-size: .89rem; }
+article button:hover { background: var(--blue); color: #fff; }
 .answers { grid-column: 1 / -1; margin-top: 8px; padding: 16px 24px; border-radius: 8px; background: var(--soft); font-size: .89rem; }
 h4 { font-size: .83rem; font-weight: 400; color: var(--sub); }
 .answers li { display: grid; grid-template-columns: 5fr 6fr 6fr; gap: 0 24px; padding-block: 8px; }
@@ -77,11 +90,11 @@ h4 { font-size: .83rem; font-weight: 400; color: var(--sub); }
 /* 場面ごとの入口 */
 aside { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 24px; padding: 16px 16px 16px 24px; border-radius: 8px; background: var(--soft); }
 aside p { font-size: .89rem; } aside b { display: block; }
-aside a { flex: none; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 4px 20px; border-radius: 8px; background: var(--green); color: #fff; font-weight: 700; font-size: .89rem; text-decoration: none; }
-aside a:hover { background: #084530; }
+aside a { flex: none; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 4px 20px; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 700; font-size: .89rem; text-decoration: none; }
+aside a:hover { background: #083a7a; }
 
 /* ---- 自分の会社と路線に合わせる（動画） ---- */
-.about { background: var(--green); color: #fff; padding-block: 72px; }
+.about { background: var(--blue); color: #fff; padding-block: 72px; }
 .about .in { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 72px; align-items: center; }
 video { display: block; width: 100%; height: auto; border-radius: 16px; background: var(--ink); }
 .fit { display: grid; gap: 24px; justify-items: start; }
@@ -101,7 +114,7 @@ dt { font-weight: 700; font-size: .89rem; line-height: 1.6; margin-bottom: 8px; 
 dd { margin: 0; font-size: .83rem; color: var(--sub); } dd span { display: block; }
 
 /* ---- お客様に大きく見せる画面 ---- */
-dialog { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 24px; background: var(--green); color: #fff; }
+dialog { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 24px; background: var(--app); color: #fff; }
 dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
 #close { justify-self: end; min-height: 56px; padding: 8px 24px; border: 2px solid #fff; border-radius: 8px; background: none; color: #fff; }
 dialog :focus-visible { outline-color: var(--amber); }
@@ -115,6 +128,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .hero .in { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .lead { padding-block: 40px; } h1 { font-size: 3.4rem; }
   .phone { margin-top: 0; }
+  .koma { padding-block: 48px; } .koma ol { grid-template-columns: 1fr 1fr; gap: 24px 12px; }
   .body { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-block: 0 72px; }
   nav { top: 0; z-index: 1; display: flex; gap: 8px; margin-inline: -24px; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
   nav a { flex: none; background: var(--soft); }
